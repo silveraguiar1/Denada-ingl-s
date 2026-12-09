@@ -3,7 +3,7 @@ import {
   jsonResponse,
   parseJsonBody,
   translateHowDoISay,
-} from "../_lib/gemini";
+} from "../_lib/gemini.js";
 
 export async function POST(request: Request) {
   try {

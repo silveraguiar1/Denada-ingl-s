@@ -4,7 +4,7 @@ import {
   ThinkingLevel,
   Type,
 } from "@google/genai";
-import { POUSADA_KNOWLEDGE_PROMPT } from "../../src/data/pousadaKnowledge";
+import { POUSADA_KNOWLEDGE_PROMPT } from "../../src/data/pousadaKnowledge.js";
 
 // Free-tier Gemini API models only (never use paid-only models or Google Search tool in Live API)
 export const FREE_TEXT_MODEL = "gemini-4-hydrogen";
