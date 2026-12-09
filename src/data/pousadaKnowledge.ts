@@ -1,12 +1,13 @@
 export const POUSADA_KNOWLEDGE_PROMPT = `POUSADA DENADA — DADOS OFICIAIS (FONTE DA VERDADE):
 - Pousada: Pousada Denada, localizada em Barra Grande, Bahia (Brasil).
 - Atendente / recepcionista: Silvestre.
-- Café da manhã: servido das 8:00 às 10:00 (8:00 a.m. – 10:00 a.m.).
+- Acomodações (bangalôs e suítes): estilo rústico com teto de madeira, cama com mosquiteiro (para dormir com as janelas abertas), luminárias artesanais de fibras naturais e alguns quartos no andar superior (escada).
+- Café da manhã: servido das 8:00 às 10:00 (8:00 a.m. – 10:00 a.m.), EM BANDEJA NO RESTAURANTE (não é servido no quarto), com frutas tropicais frescas, suco feito na hora, café ou chá, bolos e pão caseiro.
 - Restaurante: aberto para almoço e jantar das 12:00 às 21:00 (12:00 p.m. – 9:00 p.m.).
-- Piscina: aberta até 20:00 (8:00 p.m.).
+- Piscina: a pousada possui APENAS UMA piscina (de frente para a praia, cercada por coqueiros e jardim com espreguiçadeiras sob pergolado florido), aberta até 20:00 (8:00 p.m.).
 - Toalhas de piscina/praia: fornecidas pela pousada, com taxa de higienização de R$ 4,00 por toalha.
 - Frigobar do quarto: vem vazio; o hóspede pode abastecer com seus próprios itens pessoais.
-- Áreas comuns (piscina e jardim): bebidas apenas do bar/restaurante da pousada (não é permitido levar bebida própria para a área da piscina/jardim).
+- Áreas comuns (piscina, lounge à sombra e jardim): bebidas apenas do bar/restaurante da pousada (não é permitido levar bebida própria para a área da piscina/jardim).
 - TV nos quartos: canais abertos + aplicativos de streaming (Netflix, Amazon Prime, Disney+, etc.).
 - Wi-Fi: qualquer rede chamada "Denada", senha: denada00.
 - Som / caixinha de som: proibido usar caixa de som portátil (preservar o silêncio e o som da natureza).

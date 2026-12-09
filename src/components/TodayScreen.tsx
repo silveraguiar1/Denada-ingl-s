@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  Camera,
   CheckCircle2,
   Clock,
   Flame,
@@ -61,9 +62,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ state, dueCount, onNav
         {/* Hero Card */}
         <div className="lg:col-span-7 relative overflow-hidden rounded-3xl border border-white/10 bg-[#141A1E] min-h-[260px] flex flex-col justify-end">
           <img
-            src="/src/assets/images/pousada_denada_reception_1796846232239.jpg"
-            alt="Recepção da Pousada Denada ao entardecer"
-            referrerPolicy="no-referrer"
+            src="/fotos/piscina-praia.webp"
+            alt="Piscina única da Pousada Denada de frente para a praia de Barra Grande"
+            loading="lazy"
             className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0D1114] via-[#0D1114]/75 to-black/25" />
@@ -280,11 +281,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ state, dueCount, onNav
 
       {/* Quick Pocket Cheat Sheet Banner */}
       <section className="rounded-2xl bg-[#161C20] border border-white/10 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
-        <div className="md:col-span-4 relative min-h-[140px]">
+        <div className="md:col-span-4 relative min-h-[150px]">
           <img
-            src="/src/assets/images/pousada_breakfast_terrace_1796846233376.jpg"
-            alt="Varanda de café da manhã da Pousada Denada"
-            referrerPolicy="no-referrer"
+            src="/fotos/cafe-da-manha-bandeja.webp"
+            alt="Café da manhã servido em bandeja no restaurante da Pousada Denada"
+            loading="lazy"
             className="w-full h-full object-cover"
           />
         </div>
@@ -304,6 +305,39 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ state, dueCount, onNav
           >
             <MessageSquare className="w-4 h-4 text-amber-400 shrink-0" />
             <span>Frases Rápidas</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Tour da Pousada Exercise Launcher */}
+      <section className="rounded-2xl bg-[#161C20] border border-white/10 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
+        <div className="md:col-span-4 relative min-h-[150px]">
+          <img
+            src="/fotos/quarto-bangalo.webp"
+            alt="Bangalô rústico da Pousada Denada"
+            loading="lazy"
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <div className="md:col-span-8 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-[13px] text-amber-400 font-semibold">
+              Novo exercício · 30 a 60 segundos
+            </p>
+            <h3 className="text-base font-bold text-[#F2EDE4]">
+              Tour da pousada: apresente cada ambiente em inglês
+            </h3>
+            <p className="text-sm text-[#B7C2C7] leading-relaxed">
+              Veja uma foto real da Pousada Denada, descreva como se estivesse mostrando ao hóspede e receba 3 correções + áudio modelo.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("tour")}
+            className="min-h-[48px] px-5 py-3 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold flex items-center justify-center gap-2 hover:bg-amber-400 transition whitespace-nowrap shrink-0"
+          >
+            <Camera className="w-4 h-4 shrink-0" />
+            <span>Fazer Tour</span>
           </button>
         </div>
       </section>

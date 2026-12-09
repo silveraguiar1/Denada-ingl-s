@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { MESSAGE_TEMPLATES } from "../data/pousadaKnowledge";
+import { getPhotoForPhrase } from "../data/pousadaPhotos";
+import { postJsonApi } from "../services/api";
 import {
   formatMicErrorPt,
   playGeminiTTS,
@@ -106,13 +108,10 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
     setErrorMsg(null);
     setSavedHowTo(false);
     try {
-      const res = await fetch("/api/gemini/how-do-i-say", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ptQuery: ptQuery.trim(), level: state.level }),
+      const data = await postJsonApi<HowDoISayResult>("/api/gemini/how-do-i-say", {
+        ptQuery: ptQuery.trim(),
+        level: state.level,
       });
-      const data = (await res.json()) as HowDoISayResult & { error?: string };
-      if (!res.ok) throw new Error(data.error || "Erro ao consultar tradução.");
       setHowToResult(data);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Erro de conexão.");
@@ -146,17 +145,11 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
       recorderRef.current = null;
       if (!clip) return;
 
-      const res = await fetch("/api/gemini/how-do-i-say", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          audioBase64: clip.audioBase64,
-          mimeType: clip.mimeType,
-          level: state.level,
-        }),
+      const data = await postJsonApi<HowDoISayResult>("/api/gemini/how-do-i-say", {
+        audioBase64: clip.audioBase64,
+        mimeType: clip.mimeType,
+        level: state.level,
       });
-      const data = (await res.json()) as HowDoISayResult & { error?: string };
-      if (!res.ok) throw new Error(data.error || "Erro ao consultar voz.");
       setPtQuery(data.ptRequest);
       setHowToResult(data);
     } catch (err) {
@@ -529,21 +522,30 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                   !!savedIds[card.id] ||
                   card.source !== "seed" ||
                   card.lastReviewedAt !== undefined;
+                const photo = getPhotoForPhrase(card.scenario, card.enSentence);
                 return (
                   <div
                     key={card.id}
                     className="rounded-2xl bg-[#161C20] border border-white/10 p-4 space-y-3"
                   >
-                    <div className="space-y-1.5">
-                      <p className="text-[13px] text-[#9AA6AC]">
-                        {SCENARIOS.find((s) => s.id === card.scenario)?.shortTitle}
-                      </p>
-                      <p className="text-base font-bold text-[#F2EDE4] leading-snug">
-                        {card.enSentence}
-                      </p>
-                      <p className="text-sm text-[#C7D0D4] leading-relaxed">
-                        {card.ptPrompt}
-                      </p>
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={photo.src}
+                        alt={photo.alt}
+                        loading="lazy"
+                        className="w-16 h-12 sm:w-20 sm:h-14 rounded-xl object-cover border border-white/10 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-[13px] text-[#9AA6AC]">
+                          {SCENARIOS.find((s) => s.id === card.scenario)?.shortTitle}
+                        </p>
+                        <p className="text-base font-bold text-[#F2EDE4] leading-snug">
+                          {card.enSentence}
+                        </p>
+                        <p className="text-sm text-[#C7D0D4] leading-relaxed">
+                          {card.ptPrompt}
+                        </p>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-1">

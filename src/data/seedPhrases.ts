@@ -511,6 +511,143 @@ const RAW_COMPLEMENTARY_ENTRIES: SeedEntry[] = [
     enSentence: "Barra Grande is famous for its sunset and peaceful sounds of nature.",
     notesPt: "Conecta naturalmente com a cultura da pousada.",
   },
+
+  // NOVAS FRASES DOS AMBIENTES REAIS DA POUSADA DENADA
+  // [Quarto]
+  {
+    id: "denada-quarto-1",
+    scenario: "checkin",
+    level: 2,
+    ptPrompt: "Descreva que os bangalôs e suítes têm um charme rústico.",
+    enSentence: "Our bungalows and suites have a rustic charm.",
+    notesPt: "'Rustic charm' valoriza o estilo natural dos bangalôs.",
+  },
+  {
+    id: "denada-quarto-2",
+    scenario: "room_issues",
+    level: 2,
+    ptPrompt: "Explique que a cama tem mosquiteiro para poder dormir com as janelas abertas.",
+    enSentence: "The bed has a mosquito net, so you can sleep with the windows open.",
+    notesPt: "'Mosquito net' = mosquiteiro.",
+  },
+  {
+    id: "denada-quarto-3",
+    scenario: "room_issues",
+    level: 2,
+    ptPrompt: "Conte que as luminárias são feitas à mão com fibras naturais.",
+    enSentence: "The lamps are handmade from natural fibers.",
+    notesPt: "'Handmade from natural fibers' = artesanais de fibras naturais.",
+  },
+  {
+    id: "denada-quarto-4",
+    scenario: "checkin",
+    level: 1,
+    ptPrompt: "Avise que o quarto fica no andar de cima e peça cuidado com a escada.",
+    enSentence: "Your room is upstairs. Please watch your step on the stairs.",
+    notesPt: "'Watch your step' = tenha cuidado onde pisa.",
+  },
+
+  // [Piscina]
+  {
+    id: "denada-piscina-1",
+    scenario: "welcome_rules",
+    level: 1,
+    ptPrompt: "Diga que a piscina fica de frente para a praia e é um ótimo lugar para relaxar.",
+    enSentence: "The pool faces the beach. It's a great spot to relax.",
+    notesPt: "A Pousada Denada tem apenas uma piscina, de frente para o mar.",
+  },
+  {
+    id: "denada-piscina-2",
+    scenario: "welcome_rules",
+    level: 1,
+    ptPrompt: "Explique que nossa piscina é cercada por jardins.",
+    enSentence: "Our pool is surrounded by gardens.",
+    notesPt: "'Surrounded by' = cercada por.",
+  },
+  {
+    id: "denada-piscina-3",
+    scenario: "welcome_rules",
+    level: 1,
+    ptPrompt: "Convide o hóspede a usar as espreguiçadeiras à vontade.",
+    enSentence: "Feel free to use the sun loungers.",
+    notesPt: "'Sun loungers' = espreguiçadeiras.",
+  },
+  {
+    id: "denada-piscina-4",
+    scenario: "room_issues",
+    level: 1,
+    ptPrompt: "Pergunte se o hóspede gostaria de uma toalha para a piscina.",
+    enSentence: "Would you like a towel for the pool?",
+    notesPt: "Lembre de avisar da taxa de higienização de R$ 4,00 por toalha.",
+  },
+
+  // [Café da manhã]
+  {
+    id: "denada-cafe-1",
+    scenario: "breakfast",
+    level: 2,
+    ptPrompt: "Explique que o café da manhã inclui frutas tropicais frescas, suco, bolos e pão caseiro.",
+    enSentence: "Breakfast includes fresh tropical fruit, juice, cakes and homemade bread.",
+    notesPt: "'Homemade bread' = pão feito na casa.",
+  },
+  {
+    id: "denada-cafe-2",
+    scenario: "breakfast",
+    level: 1,
+    ptPrompt: "Informe que o café da manhã é servido em uma bandeja no restaurante (não no quarto).",
+    enSentence: "Breakfast is served on a tray in our restaurant.",
+    notesPt: "'On a tray' = em uma bandeja.",
+  },
+  {
+    id: "denada-cafe-3",
+    scenario: "breakfast",
+    level: 1,
+    ptPrompt: "Pergunte se o hóspede prefere café ou chá.",
+    enSentence: "Would you like coffee or tea?",
+    notesPt: "Pergunta básica e gentil na hora de servir a bandeja.",
+  },
+  {
+    id: "denada-cafe-4",
+    scenario: "breakfast",
+    level: 2,
+    ptPrompt: "Diga que o suco é feito na hora todas as manhãs.",
+    enSentence: "The juice is freshly made every morning.",
+    notesPt: "'Freshly made' = espremido/feito na hora.",
+  },
+
+  // [Áreas comuns e bar]
+  {
+    id: "denada-comum-1",
+    scenario: "welcome_rules",
+    level: 2,
+    ptPrompt: "Apresente a área de lounge como um bom lugar para ler ou descansar à sombra.",
+    enSentence: "Our lounge area is a nice place to read or relax in the shade.",
+    notesPt: "'In the shade' = na sombra.",
+  },
+  {
+    id: "denada-comum-2",
+    scenario: "welcome_rules",
+    level: 1,
+    ptPrompt: "Diga que o restaurante abre para almoço e jantar, do meio-dia às 21h.",
+    enSentence: "The restaurant is open for lunch and dinner, from noon to 9 p.m.",
+    notesPt: "Horário oficial do restaurante: 12:00 às 21:00.",
+  },
+  {
+    id: "denada-comum-3",
+    scenario: "small_talk",
+    level: 1,
+    ptPrompt: "Ofereça um drink fresco do bar da pousada.",
+    enSentence: "Would you like a fresh drink from our bar?",
+    notesPt: "Ótimo para oferecer na piscina ou no lounge.",
+  },
+  {
+    id: "denada-comum-4",
+    scenario: "recommendations",
+    level: 1,
+    ptPrompt: "Conte que à noite a praia fica bem calma e bonita.",
+    enSentence: "At night, the beach is very calm and beautiful.",
+    notesPt: "'At night' = à noite.",
+  },
 ];
 
 const ALL_ENTRIES = [...DENADA_OFFICIAL_ENTRIES, ...RAW_COMPLEMENTARY_ENTRIES];

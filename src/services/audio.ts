@@ -4,6 +4,8 @@
 // - MediaRecorder voice capture for Shadowing, SRS & "Como eu digo...?"
 // - Gemini TTS WAV playback with memory cache and speed control (0.75x / 1x)
 
+import { postJsonApi } from "./api";
+
 export function formatMicErrorPt(err: unknown): string {
   const name = err instanceof DOMException ? err.name : "";
   const msg = err instanceof Error ? err.message : String(err);
@@ -315,25 +317,16 @@ export async function playGeminiTTS(
   let base64Wav = ttsAudioCache.get(cacheKey);
   if (!base64Wav) {
     try {
-      const res = await fetch("/api/gemini/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text,
-          voiceName,
-          style: options?.style || "Warm, clear native hospitality English speaker",
-        }),
+      const data = await postJsonApi<{ audioBase64: string }>("/api/gemini/tts", {
+        text,
+        voiceName,
+        style: options?.style || "Warm, clear native hospitality English speaker",
       });
-      if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errData.error || "Erro ao gerar áudio.");
-      }
-      const data = (await res.json()) as { audioBase64: string };
       base64Wav = data.audioBase64;
       ttsAudioCache.set(cacheKey, base64Wav);
     } catch (err) {
-      // Offline / network fallback via browser SpeechSynthesis
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+      if (isOffline && typeof window !== "undefined" && "speechSynthesis" in window) {
         await new Promise<void>((resolve) => {
           const utt = new SpeechSynthesisUtterance(text);
           utt.lang = "en-US";
@@ -344,7 +337,7 @@ export async function playGeminiTTS(
         });
         return { usedFallback: true };
       }
-      throw err;
+      throw err instanceof Error ? err : new Error("Erro ao gerar áudio em inglês.");
     }
   }
 

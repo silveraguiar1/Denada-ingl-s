@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   BarChart3,
   BookOpen,
+  Camera,
   Headphones,
   Home,
   Mic,
@@ -14,6 +15,7 @@ import { QuickPhrasesScreen } from "./components/QuickPhrasesScreen";
 import { ShadowingScreen } from "./components/ShadowingScreen";
 import { SrsReviewScreen } from "./components/SrsReviewScreen";
 import { TodayScreen } from "./components/TodayScreen";
+import { TourScreen } from "./components/TourScreen";
 import { VoiceScreen } from "./components/VoiceScreen";
 import {
   addCardToSrs,
@@ -128,6 +130,7 @@ export default function App() {
           <nav aria-label="Navegação principal" className="space-y-1.5">
             {[
               ...NAV_ITEMS,
+              { id: "tour" as TabId, label: "Tour da pousada", icon: Camera },
               { id: "progress" as TabId, label: "Progresso", icon: BarChart3 },
             ].map((item) => {
               const Icon = item.icon;
@@ -226,6 +229,15 @@ export default function App() {
           )}
           {activeTab === "phrases" && (
             <QuickPhrasesScreen state={state} onSaveToSrs={handleSaveToSrs} />
+          )}
+          {activeTab === "tour" && (
+            <TourScreen
+              state={state}
+              onSaveToSrs={handleSaveToSrs}
+              onTrackSeconds={(sec) =>
+                updateState((prev) => touchDailyActivity(prev, { shadowingSeconds: sec }))
+              }
+            />
           )}
           {activeTab === "progress" && (
             <ProgressScreen

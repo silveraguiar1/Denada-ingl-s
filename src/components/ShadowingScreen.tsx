@@ -9,7 +9,9 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
+import { getPhotoForPhrase } from "../data/pousadaPhotos";
 import { STARTER_SHADOWING_PHRASES } from "../data/seedPhrases";
+import { postJsonApi } from "../services/api";
 import {
   formatMicErrorPt,
   playGeminiTTS,
@@ -122,20 +124,13 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
     try {
       const targetScenario = scenario === "all" ? "checkin" : scenario;
       const scMeta = SCENARIOS.find((s) => s.id === targetScenario) || SCENARIOS[0];
-      const res = await fetch("/api/gemini/shadowing-phrases", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scenarioTitle: scMeta.title,
-          level: state.level,
-          count: 4,
-        }),
-      });
-      const data = (await res.json()) as {
+      const data = await postJsonApi<{
         phrases?: Array<{ enSentence: string; ptTranslation: string; focusSoundPt: string }>;
-        error?: string;
-      };
-      if (!res.ok) throw new Error(data.error || "Erro ao gerar frases.");
+      }>("/api/gemini/shadowing-phrases", {
+        scenarioTitle: scMeta.title,
+        level: state.level,
+        count: 4,
+      });
 
       const mapped: ShadowingPhrase[] = (data.phrases || []).map((p, idx) => ({
         id: `gen-${Date.now()}-${idx}`,
@@ -183,17 +178,14 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
       recorderRef.current = null;
       if (!clip) return;
 
-      const res = await fetch("/api/gemini/shadowing-evaluate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await postJsonApi<ShadowingEvaluation>(
+        "/api/gemini/shadowing-evaluate",
+        {
           audioBase64: clip.audioBase64,
           mimeType: clip.mimeType,
           targetSentence: currentPhrase.enSentence,
-        }),
-      });
-      const data = (await res.json()) as ShadowingEvaluation & { error?: string };
-      if (!res.ok) throw new Error(data.error || "Erro ao avaliar repetição.");
+        }
+      );
 
       setEvaluation(data);
       const nowElapsed = Math.floor((Date.now() - sessionStartRef.current) / 1000);
@@ -274,15 +266,25 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
       )}
 
       {/* Main Shadowing Card */}
-      {currentPhrase && (
+      {currentPhrase && (() => {
+        const phrasePhoto = getPhotoForPhrase(currentPhrase.scenario, currentPhrase.enSentence);
+        return (
         <div className="rounded-3xl bg-[#161C20] border border-white/10 p-5 sm:p-7 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#9AA6AC]">
-            <span>
-              {SCENARIOS.find((s) => s.id === currentPhrase.scenario)?.shortTitle}
-            </span>
-            <span className="font-mono-num">
-              Frase {(phraseIndex % phrases.length) + 1}/{phrases.length}
-            </span>
+          <div className="flex items-center gap-3.5">
+            <img
+              src={phrasePhoto.src}
+              alt={phrasePhoto.alt}
+              loading="lazy"
+              className="w-16 h-12 sm:w-20 sm:h-14 rounded-xl object-cover border border-white/10 shrink-0"
+            />
+            <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9AA6AC]">
+              <span>
+                {SCENARIOS.find((s) => s.id === currentPhrase.scenario)?.shortTitle}
+              </span>
+              <span className="font-mono-num">
+                Frase {(phraseIndex % phrases.length) + 1}/{phrases.length}
+              </span>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -431,7 +433,8 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
             </button>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

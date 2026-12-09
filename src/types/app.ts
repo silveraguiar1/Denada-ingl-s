@@ -1,4 +1,4 @@
-export type TabId = "today" | "voice" | "shadowing" | "srs" | "phrases" | "progress";
+export type TabId = "today" | "voice" | "shadowing" | "srs" | "phrases" | "tour" | "progress";
 
 export type ScenarioId =
   | "welcome_rules"

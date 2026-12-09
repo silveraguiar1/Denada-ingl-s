@@ -10,6 +10,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
+import { postJsonApi } from "../services/api";
 import {
   formatMicErrorPt,
   playGeminiTTS,
@@ -17,6 +18,7 @@ import {
   VoiceClipRecorder,
 } from "../services/audio";
 import { getTodaySrsQueue, previewNextIntervalDays } from "../services/storage";
+import { getPhotoForPhrase } from "../data/pousadaPhotos";
 import { AppState, SCENARIOS, ScenarioId, SrsCard, SrsRating } from "../types/app";
 import { MicPermissionCard } from "./MicPermissionCard";
 
@@ -128,18 +130,12 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       recorderRef.current = null;
       if (!clip) return;
 
-      const res = await fetch("/api/gemini/srs-evaluate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          audioBase64: clip.audioBase64,
-          mimeType: clip.mimeType,
-          ptPrompt: currentCard.ptPrompt,
-          modelSentence: currentCard.enSentence,
-        }),
+      const data = await postJsonApi<SrsEvaluation>("/api/gemini/srs-evaluate", {
+        audioBase64: clip.audioBase64,
+        mimeType: clip.mimeType,
+        ptPrompt: currentCard.ptPrompt,
+        modelSentence: currentCard.enSentence,
       });
-      const data = (await res.json()) as SrsEvaluation & { error?: string };
-      if (!res.ok) throw new Error(data.error || "Erro ao avaliar resposta.");
       setEvaluation(data);
       setRevealed(true);
     } catch (err) {
@@ -155,17 +151,11 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     setEvaluating(true);
     setErrorMsg(null);
     try {
-      const res = await fetch("/api/gemini/srs-evaluate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          typedResponse: typedText.trim(),
-          ptPrompt: currentCard.ptPrompt,
-          modelSentence: currentCard.enSentence,
-        }),
+      const data = await postJsonApi<SrsEvaluation>("/api/gemini/srs-evaluate", {
+        typedResponse: typedText.trim(),
+        ptPrompt: currentCard.ptPrompt,
+        modelSentence: currentCard.enSentence,
       });
-      const data = (await res.json()) as SrsEvaluation & { error?: string };
-      if (!res.ok) throw new Error(data.error || "Erro ao avaliar resposta.");
       setEvaluation(data);
       setRevealed(true);
     } catch (err) {
@@ -317,20 +307,30 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
           </button>
         </div>
       ) : (
-        currentCard && (
+        currentCard && (() => {
+          const cardPhoto = getPhotoForPhrase(currentCard.scenario, currentCard.enSentence);
+          return (
           <div className="rounded-3xl bg-[#161C20] border border-white/10 p-5 sm:p-7 space-y-6">
-            {/* Card Metadata */}
-            <div className="flex items-center justify-between text-xs text-[#9AA6AC]">
-              <span>
-                {SCENARIOS.find((s) => s.id === currentCard.scenario)?.shortTitle}
-                {" · "}
-                Nível {currentCard.level}
-              </span>
-              <span className="font-mono-num">
-                {currentCard.repetitions === 0
-                  ? "Novo cartão"
-                  : `Revisão #${currentCard.repetitions + 1}`}
-              </span>
+            {/* Card Metadata + Environment Thumbnail */}
+            <div className="flex items-center gap-3.5">
+              <img
+                src={cardPhoto.src}
+                alt={cardPhoto.alt}
+                loading="lazy"
+                className="w-16 h-12 sm:w-20 sm:h-14 rounded-xl object-cover border border-white/10 shrink-0"
+              />
+              <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9AA6AC]">
+                <span>
+                  {SCENARIOS.find((s) => s.id === currentCard.scenario)?.shortTitle}
+                  {" · "}
+                  Nível {currentCard.level}
+                </span>
+                <span className="font-mono-num">
+                  {currentCard.repetitions === 0
+                    ? "Novo cartão"
+                    : `Revisão #${currentCard.repetitions + 1}`}
+                </span>
+              </div>
             </div>
 
             {/* Front: Portuguese Situation */}
@@ -525,7 +525,8 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
               </div>
             )}
           </div>
-        )
+          );
+        })()
       )}
 
       {/* Modal: Create Custom Card */}

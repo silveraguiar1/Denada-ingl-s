@@ -13,6 +13,9 @@ import {
   Shuffle,
   Volume2,
 } from "lucide-react";
+import { GoogleGenAI, LiveServerMessage, Modality } from "@google/genai";
+import { getPhotoForVoiceScenario } from "../data/pousadaPhotos";
+import { postJsonApi } from "../services/api";
 import { formatMicErrorPt, LiveAudioEngine, playGeminiTTS } from "../services/audio";
 import {
   ACCENTS,
@@ -75,7 +78,9 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   const [savedKeys, setSavedKeys] = useState<Record<string, boolean>>({});
   const [playingAudioKey, setPlayingAudioKey] = useState<string | null>(null);
 
-  const wsRef = useRef<WebSocket | null>(null);
+  type LiveSession = Awaited<ReturnType<GoogleGenAI["live"]["connect"]>>;
+  const liveSessionRef = useRef<LiveSession | null>(null);
+  const closingCallRef = useRef<boolean>(false);
   const audioEngineRef = useRef<LiveAudioEngine | null>(null);
   const transcriptRef = useRef<TranscriptEntry[]>([]);
   const lastActivityAtRef = useRef<number>(Date.now());
@@ -115,8 +120,15 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      wsRef.current?.close();
+      closingCallRef.current = true;
+      try {
+        liveSessionRef.current?.close();
+      } catch {
+        // ignore close errors
+      }
+      liveSessionRef.current = null;
       audioEngineRef.current?.stop();
+      audioEngineRef.current = null;
     };
   }, []);
 
@@ -174,19 +186,12 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
       const lastGuestEntry = [...transcriptRef.current]
         .reverse()
         .find((t) => t.role === "guest");
-      const res = await fetch("/api/gemini/help-hint", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scenarioTitle: selectedScenarioMeta.title,
-          lastGuestLine: lastGuestEntry?.text || "Hello! Welcome.",
-          level: state.level,
-        }),
+      const data = await postJsonApi<HelpHint>("/api/gemini/help-hint", {
+        scenarioTitle: selectedScenarioMeta.title,
+        lastGuestLine: lastGuestEntry?.text || "Hello! Welcome.",
+        level: state.level,
       });
-      if (res.ok) {
-        const data = (await res.json()) as HelpHint;
-        setHelpHint(data);
-      }
+      setHelpHint(data);
     } catch {
       // Non-fatal helper error
     } finally {
@@ -212,6 +217,7 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     setMuted(false);
     setElapsedSeconds(0);
     hintTriggeredForTurnRef.current = false;
+    closingCallRef.current = false;
     setStage("connecting");
 
     const engine = new LiveAudioEngine();
@@ -225,8 +231,14 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
             lastActivityAtRef.current = Date.now();
             hintTriggeredForTurnRef.current = false;
           }
-          if (base64Pcm16k && wsRef.current?.readyState === WebSocket.OPEN) {
-            wsRef.current.send(JSON.stringify({ audio: base64Pcm16k }));
+          if (base64Pcm16k && liveSessionRef.current && !closingCallRef.current) {
+            try {
+              liveSessionRef.current.sendRealtimeInput({
+                audio: { data: base64Pcm16k, mimeType: "audio/pcm;rate=16000" },
+              });
+            } catch {
+              // ignore send error if session already closed
+            }
           }
         },
       });
@@ -238,70 +250,119 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
       return;
     }
 
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.host}/live?scenario=${encodeURIComponent(
-      scenario
-    )}&accent=${encodeURIComponent(accent)}&personality=${encodeURIComponent(
-      personality
-    )}&level=${state.level}`;
+    try {
+      const tokenData = await postJsonApi<{
+        token: string;
+        model: string;
+        voiceName: string;
+        expiresAt: string;
+      }>("/api/live-token", {
+        scenario,
+        accent,
+        personality,
+        level: state.level,
+      });
 
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
+      // Connect browser directly to Gemini Live API using only the short-lived ephemeral token
+      const liveClient = new GoogleGenAI({
+        apiKey: tokenData.token,
+        apiVersion: "v1alpha",
+      });
 
-    ws.onopen = () => {
+      const session = await liveClient.live.connect({
+        model: tokenData.model,
+        config: {
+          responseModalities: [Modality.AUDIO],
+        },
+        callbacks: {
+          onmessage: (message: LiveServerMessage) => {
+            const content = message.serverContent;
+            if (content?.inputTranscription?.text) {
+              appendTranscriptChunk("user", content.inputTranscription.text);
+              lastActivityAtRef.current = Date.now();
+              hintTriggeredForTurnRef.current = false;
+              if (content.inputTranscription.text.toLowerCase().includes("help")) {
+                void requestHelpHint();
+              }
+            }
+            if (content?.outputTranscription?.text) {
+              appendTranscriptChunk("guest", content.outputTranscription.text);
+            }
+            for (const part of content?.modelTurn?.parts ?? []) {
+              if (part.inlineData?.data) {
+                engine.playPcm24kChunk(part.inlineData.data);
+                lastActivityAtRef.current = Date.now();
+              }
+            }
+            if (content?.interrupted) {
+              engine.clearPlaybackQueue();
+            }
+            if (content?.turnComplete) {
+              lastActivityAtRef.current = Date.now();
+              hintTriggeredForTurnRef.current = false;
+            }
+          },
+          onerror: () => {
+            if (closingCallRef.current) return;
+            closingCallRef.current = true;
+            liveSessionRef.current = null;
+            engine.stop();
+            audioEngineRef.current = null;
+            setNetworkError(
+              "Falha na conexão de voz em tempo real. Verifique sua internet e tente novamente."
+            );
+            setStage("setup");
+          },
+          onclose: () => {
+            if (closingCallRef.current) return;
+            if (liveSessionRef.current) {
+              liveSessionRef.current = null;
+              engine.stop();
+              audioEngineRef.current = null;
+              setNetworkError(
+                "A conversa por voz foi encerrada. Clique em iniciar para começar um novo atendimento."
+              );
+              setStage("setup");
+            }
+          },
+        },
+      });
+
+      if (closingCallRef.current) {
+        try {
+          session.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      liveSessionRef.current = session;
       callStartAtRef.current = Date.now();
       lastActivityAtRef.current = Date.now();
-    };
+      setStage("live");
 
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data) as {
-          type: string;
-          audio?: string;
-          text?: string;
-          message?: string;
-        };
-
-        if (msg.type === "ready") {
-          setStage("live");
-          lastActivityAtRef.current = Date.now();
-        } else if (msg.type === "audio" && msg.audio) {
-          engine.playPcm24kChunk(msg.audio);
-          lastActivityAtRef.current = Date.now();
-        } else if (msg.type === "outputTranscript" && msg.text) {
-          appendTranscriptChunk("guest", msg.text);
-        } else if (msg.type === "inputTranscript" && msg.text) {
-          appendTranscriptChunk("user", msg.text);
-          lastActivityAtRef.current = Date.now();
-          hintTriggeredForTurnRef.current = false;
-          if (msg.text.toLowerCase().includes("help")) {
-            void requestHelpHint();
-          }
-        } else if (msg.type === "turnComplete") {
-          lastActivityAtRef.current = Date.now();
-          hintTriggeredForTurnRef.current = false;
-        } else if (msg.type === "interrupted") {
-          engine.clearPlaybackQueue();
-        } else if (msg.type === "error") {
-          setNetworkError(
-            msg.message || "Falha na conexão de voz em tempo real. Tente novamente."
-          );
-          engine.stop();
-          ws.close();
-          setStage("setup");
-        }
-      } catch {
-        // ignore malformed packets
-      }
-    };
-
-    ws.onerror = () => {
-      setNetworkError(
-        "Não foi possível conectar à conversa por voz. Verifique sua internet e tente novamente."
-      );
+      session.sendRealtimeInput({
+        text: "Greet Silvestre at Pousada Denada reception and start the scenario naturally.",
+      });
+    } catch (err) {
+      closingCallRef.current = true;
+      liveSessionRef.current = null;
       engine.stop();
+      audioEngineRef.current = null;
+      const rawMsg = err instanceof Error ? err.message : "";
+      const friendlyPt =
+        rawMsg &&
+        (rawMsg.includes("Chave") ||
+          rawMsg.includes("Limite") ||
+          rawMsg.includes("internet") ||
+          rawMsg.includes("servidor") ||
+          rawMsg.includes("Modelo"))
+          ? rawMsg
+          : "Não foi possível conectar à conversa por voz. Verifique sua internet e tente novamente.";
+      setNetworkError(friendlyPt);
       setStage("setup");
-    };
+    }
   };
 
   const toggleMute = () => {
@@ -312,8 +373,13 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
 
   const endCallAndAnalyze = async () => {
     const duration = Math.max(5, Math.floor((Date.now() - callStartAtRef.current) / 1000));
-    wsRef.current?.close();
-    wsRef.current = null;
+    closingCallRef.current = true;
+    try {
+      liveSessionRef.current?.close();
+    } catch {
+      // ignore close errors
+    }
+    liveSessionRef.current = null;
     audioEngineRef.current?.stop();
     audioEngineRef.current = null;
 
@@ -321,22 +387,16 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     setNetworkError(null);
 
     try {
-      const res = await fetch("/api/gemini/conversation-feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await postJsonApi<ConversationFeedback>(
+        "/api/gemini/conversation-feedback",
+        {
           scenarioTitle: selectedScenarioMeta.title,
           accentLabel: selectedAccentMeta.label,
           personalityLabel: selectedPersonalityMeta.label,
           level: state.level,
           transcript: transcriptRef.current.map((t) => ({ role: t.role, text: t.text })),
-        }),
-      });
-
-      const data = (await res.json()) as ConversationFeedback & { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || "Não foi possível gerar o feedback agora.");
-      }
+        }
+      );
 
       setFeedback(data);
       const record: ConversationRecord = {
@@ -431,19 +491,39 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {VOICE_SCENARIOS.filter((s) => s.isDenadaFeatured).map((sc) => {
               const active = scenario === sc.id;
+              const bgPhoto = getPhotoForVoiceScenario(sc.id);
               return (
                 <button
                   key={sc.id}
                   type="button"
                   onClick={() => setScenario(sc.id)}
-                  className={`text-left rounded-2xl p-4 border transition min-h-[84px] ${
+                  className={`relative overflow-hidden text-left rounded-2xl p-4 border transition min-h-[104px] ${
                     active
-                      ? "bg-amber-500/15 border-amber-500/60 text-[#F2EDE4]"
-                      : "bg-[#161C20] border-white/10 text-[#C7D0D4] hover:border-white/25"
+                      ? "border-amber-400/80 ring-1 ring-amber-400/50 text-[#F2EDE4]"
+                      : "border-white/10 text-[#C7D0D4] hover:border-white/25"
                   }`}
                 >
-                  <p className="text-sm font-bold text-[#F2EDE4]">{sc.title}</p>
-                  <p className="text-[13px] text-[#B7C2C7] mt-1.5 leading-relaxed">{sc.description}</p>
+                  <img
+                    src={bgPhoto.src}
+                    alt=""
+                    loading="lazy"
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover opacity-30"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className={`absolute inset-0 ${
+                      active
+                        ? "bg-gradient-to-t from-[#18120B]/95 via-[#18120B]/80 to-[#18120B]/65"
+                        : "bg-gradient-to-t from-[#0D1114]/95 via-[#0D1114]/82 to-[#0D1114]/70"
+                    }`}
+                  />
+                  <div className="relative">
+                    <p className="text-sm font-bold text-[#F2EDE4]">{sc.title}</p>
+                    <p className="text-[13px] text-[#D2DBE0] mt-1.5 leading-relaxed">
+                      {sc.description}
+                    </p>
+                  </div>
                 </button>
               );
             })}
@@ -455,19 +535,39 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {VOICE_SCENARIOS.filter((s) => !s.isDenadaFeatured).map((sc) => {
               const active = scenario === sc.id;
+              const bgPhoto = getPhotoForVoiceScenario(sc.id);
               return (
                 <button
                   key={sc.id}
                   type="button"
                   onClick={() => setScenario(sc.id)}
-                  className={`text-left rounded-2xl p-4 border transition min-h-[84px] ${
+                  className={`relative overflow-hidden text-left rounded-2xl p-4 border transition min-h-[104px] ${
                     active
-                      ? "bg-amber-500/15 border-amber-500/60 text-[#F2EDE4]"
-                      : "bg-[#161C20] border-white/10 text-[#C7D0D4] hover:border-white/25"
+                      ? "border-amber-400/80 ring-1 ring-amber-400/50 text-[#F2EDE4]"
+                      : "border-white/10 text-[#C7D0D4] hover:border-white/25"
                   }`}
                 >
-                  <p className="text-sm font-bold text-[#F2EDE4]">{sc.title}</p>
-                  <p className="text-[13px] text-[#B7C2C7] mt-1.5 leading-relaxed">{sc.description}</p>
+                  <img
+                    src={bgPhoto.src}
+                    alt=""
+                    loading="lazy"
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover opacity-30"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className={`absolute inset-0 ${
+                      active
+                        ? "bg-gradient-to-t from-[#18120B]/95 via-[#18120B]/80 to-[#18120B]/65"
+                        : "bg-gradient-to-t from-[#0D1114]/95 via-[#0D1114]/82 to-[#0D1114]/70"
+                    }`}
+                  />
+                  <div className="relative">
+                    <p className="text-sm font-bold text-[#F2EDE4]">{sc.title}</p>
+                    <p className="text-[13px] text-[#D2DBE0] mt-1.5 leading-relaxed">
+                      {sc.description}
+                    </p>
+                  </div>
                 </button>
               );
             })}
