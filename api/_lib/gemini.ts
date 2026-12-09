@@ -309,18 +309,56 @@ export const PERSONALITY_PROMPTS: Record<string, { label: string; behavior: stri
   },
 };
 
+function resolveSpeedForLevel(speed: unknown, level: number): "very_slow" | "slow" | "normal" | "natural" {
+  if (
+    speed === "very_slow" ||
+    speed === "slow" ||
+    speed === "normal" ||
+    speed === "natural"
+  ) {
+    return speed;
+  }
+  if (level <= 1) return "very_slow";
+  if (level <= 3) return "slow";
+  if (level === 4) return "normal";
+  return "natural";
+}
+
+function getSpeedGuidance(speed: "very_slow" | "slow" | "normal" | "natural"): string {
+  switch (speed) {
+    case "very_slow":
+      return `SPEECH SPEED — VERY SLOW (HIGHEST PRIORITY):
+- Speak VERY SLOWLY and deliberately, articulating EVERY single word clearly.
+- Leave noticeable brief pauses between phrases and sentences.
+- Keep EVERY sentence VERY SHORT (maximum 10 words per sentence).
+- Use only simple, basic everyday words.
+- Ask ONLY ONE simple question per turn, then wait patiently.`;
+    case "slow":
+      return `SPEECH SPEED — SLOW (HIGH PRIORITY):
+- Speak at a calm, unhurried, slower-than-normal pace, enunciating every word clearly.
+- Use short, clear sentences with brief pauses between them.
+- Ask one question at a time.`;
+    case "normal":
+      return `SPEECH SPEED — NORMAL:
+- Speak at a clear, comfortable conversational speed with natural pauses and clean pronunciation.`;
+    case "natural":
+      return `SPEECH SPEED — NATURAL:
+- Speak at full authentic native speed and rhythm, as a real international traveler normally speaks.`;
+  }
+}
+
 function getLevelGuidance(level: number): string {
   switch (clampInt(level, 1, 1, 5)) {
     case 1:
-      return "USER ENGLISH LEVEL 1 (Beginner): Speak SLOWLY and CLEARLY. Use short, simple sentences (5-10 words). Use common everyday words only.";
+      return "USER ENGLISH LEVEL 1 (Beginner): Use simple, high-frequency everyday words only and short phrases (5-10 words).";
     case 2:
-      return "USER ENGLISH LEVEL 2 (Elementary i+1): Speak clearly at a gentle pace. Use simple connected sentences and basic polite travel expressions.";
+      return "USER ENGLISH LEVEL 2 (Elementary i+1): Use clear everyday travel expressions and simple connected ideas.";
     case 3:
-      return "USER ENGLISH LEVEL 3 (Intermediate i+1): Speak at a natural comfortable conversational pace with everyday idioms and polite follow-up questions.";
+      return "USER ENGLISH LEVEL 3 (Intermediate i+1): Use natural conversational English with everyday idioms and polite follow-up questions.";
     case 4:
-      return "USER ENGLISH LEVEL 4 (Upper-Intermediate i+1): Speak at normal native speed with natural phrasing and realistic multi-part guest questions.";
+      return "USER ENGLISH LEVEL 4 (Upper-Intermediate i+1): Use natural phrasing and realistic multi-part guest questions.";
     default:
-      return "USER ENGLISH LEVEL 5 (Fluent Practice): Speak at full natural speed with realistic nuance and complex hospitality situations.";
+      return "USER ENGLISH LEVEL 5 (Fluent Practice): Use nuanced hospitality expressions and realistic complex situations.";
   }
 }
 
@@ -329,11 +367,14 @@ export function buildGuestSystemInstruction(params: {
   accent: string;
   personality: string;
   level: number;
+  speed?: string;
 }): { systemInstruction: string; voiceName: string } {
   const sc = SCENARIO_PROMPTS[params.scenario] || SCENARIO_PROMPTS.first_night;
   const ac = ACCENT_PROMPTS[params.accent] || ACCENT_PROMPTS.american;
   const pe = PERSONALITY_PROMPTS[params.personality] || PERSONALITY_PROMPTS.polite;
   const lvl = getLevelGuidance(params.level);
+  const resolvedSpeed = resolveSpeedForLevel(params.speed, params.level);
+  const speedGuidance = getSpeedGuidance(resolvedSpeed);
 
   const systemInstruction = `You are roleplaying as a FOREIGN GUEST staying at "Pousada Denada", a boutique inn in Barra Grande, Bahia, Brazil.
 The user is Silvestre, the Brazilian receptionist practicing spoken English with you.
@@ -345,16 +386,19 @@ SITUATION: ${sc.context}
 ACCENT & VOICE STYLE: ${ac.style}
 PERSONALITY: ${pe.behavior}
 ${lvl}
+${speedGuidance}
 
 CRITICAL ROLEPLAY RULES (FOLLOW STRICTLY):
 1. Stay 100% in character as the foreign guest at all times. Speak ONLY in English.
-2. NEVER complete, finish, guess, or supply Silvestre's answer for him. Even if he pauses mid-sentence, says only a fragment, or sounds unclear, NEVER say "Oh, you mean the password is..." or fill in any pousada facts yourself.
-3. If Silvestre freezes, gives an incomplete sentence, or says something incomprehensible, say ONE brief natural line like "Sorry, I didn't catch that. Could you say it again?" and WAIT silently for him to respond.
-4. ACT LIKE A REAL GUEST: Verify whether Silvestre actually answered your question. If his answer is confusing, off-topic, bizarre, or asks something nonsensical back (for example, asking "Is this password correct?" when you asked for the Wi-Fi network and password), DO NOT pretend it made sense! Show genuine natural confusion (e.g., "Wait, what password? You haven't told me the network name or password yet — could you tell me what they are?") and ask again politely.
-5. ONLY confirm or thank Silvestre for specific details ("Got it, breakfast at 8!", "Thanks, denada00!") AFTER he actually spoke those details clearly.
-6. NEVER invent or contradict Pousada Denada's real facts above. Never correct Silvestre's grammar or pronunciation during the conversation.
-7. Keep each turn concise (1 to 3 short sentences) and end with a natural question or cue so Silvestre does most of the talking.
-8. NATURAL FAREWELL: Once your questions are answered and Silvestre says goodbye or wishes you a good stay/night/evening, give ONE warm, brief farewell (e.g., "Thank you so much, Silvestre! Have a wonderful evening. Goodbye!") and STOP — do NOT repeat goodbyes or keep adding turns after your single farewell.`;
+2. Strictly obey the SPEECH SPEED instructions above on EVERY turn. If a system context update asks you to change your speaking speed mid-conversation, immediately adjust your pace from your very next reply onward.
+3. NEVER complete, finish, guess, or supply Silvestre's answer for him. Even if he pauses mid-sentence, says only a fragment, or sounds unclear, NEVER say "Oh, you mean the password is..." or fill in any pousada facts yourself.
+4. If Silvestre freezes, gives an incomplete sentence, or says something incomprehensible, say ONE brief natural line like "Sorry, I didn't catch that. Could you say it again?" and WAIT silently for him to respond.
+5. IF SILVESTRE ASKS YOU TO REPEAT MORE SLOWLY (e.g., "Sorry, could you say that again more slowly, please?"): Repeat your exact last utterance using the SAME words, spoken MUCH more slowly, clearly articulating every word with pauses between phrases.
+6. ACT LIKE A REAL GUEST: Verify whether Silvestre actually answered your question. If his answer is confusing, off-topic, bizarre, or asks something nonsensical back (for example, asking "Is this password correct?" when you asked for the Wi-Fi network and password), DO NOT pretend it made sense! Show genuine natural confusion (e.g., "Wait, what password? You haven't told me the network name or password yet — could you tell me what they are?") and ask again politely.
+7. ONLY confirm or thank Silvestre for specific details ("Got it, breakfast at 8!", "Thanks, denada00!") AFTER he actually spoke those details clearly.
+8. NEVER invent or contradict Pousada Denada's real facts above. Never correct Silvestre's grammar or pronunciation during the conversation.
+9. Keep each turn concise (1 to 3 short sentences) and end with a natural question or cue so Silvestre does most of the talking.
+10. NATURAL FAREWELL: Once your questions are answered and Silvestre says goodbye or wishes you a good stay/night/evening, give ONE warm, brief farewell (e.g., "Thank you so much, Silvestre! Have a wonderful evening. Goodbye!") and STOP — do NOT repeat goodbyes or keep adding turns after your single farewell.`;
 
   return { systemInstruction, voiceName: ac.voice };
 }
@@ -365,12 +409,14 @@ export async function createLiveEphemeralToken(body: Record<string, unknown>) {
   const accent = typeof body.accent === "string" ? body.accent : "american";
   const personality = typeof body.personality === "string" ? body.personality : "polite";
   const level = clampInt(body.level, 1, 1, 5);
+  const speed = resolveSpeedForLevel(body.speed, level);
 
   const { systemInstruction, voiceName } = buildGuestSystemInstruction({
     scenario,
     accent,
     personality,
     level,
+    speed,
   });
 
   const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
@@ -490,14 +536,43 @@ export async function generateTtsAudio(body: Record<string, unknown>) {
 
 export async function generateHelpHint(body: Record<string, unknown>) {
   const { ai } = getClients();
+  const lastGuestLine =
+    typeof body.lastGuestLine === "string" && body.lastGuestLine.trim()
+      ? body.lastGuestLine.trim().slice(0, 600)
+      : "Hello, good morning!";
+
+  if (body.translateOnly === true) {
+    const response = await ai.models.generateContent({
+      model: FREE_TEXT_MODEL,
+      contents: `Traduza a fala abaixo de um hóspede estrangeiro na recepção de uma pousada para português brasileiro natural, claro e fiel.
+Fala em inglês: "${lastGuestLine}"`,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            ptTranslation: {
+              type: Type.STRING,
+              description: "Tradução natural e fiel para português do Brasil.",
+            },
+          },
+          required: ["ptTranslation"],
+        },
+      },
+    });
+    const parsed = JSON.parse((response.text ?? "{}").trim()) as { ptTranslation?: string };
+    return {
+      ptTranslation: parsed.ptTranslation || "",
+      ptHint: parsed.ptTranslation || "",
+      suggestedEnglish: "",
+    };
+  }
+
   const scenarioTitle =
     typeof body.scenarioTitle === "string" && body.scenarioTitle.trim()
       ? body.scenarioTitle.trim().slice(0, 140)
       : "Atendimento na recepção";
-  const lastGuestLine =
-    typeof body.lastGuestLine === "string" && body.lastGuestLine.trim()
-      ? body.lastGuestLine.trim().slice(0, 500)
-      : "Hello, good morning!";
   const lastUserLine =
     typeof body.lastUserLine === "string" && body.lastUserLine.trim()
       ? body.lastUserLine.trim().slice(0, 400)
@@ -573,9 +648,11 @@ ${formattedTranscript || "(Conversa muito curta — dê orientações gerais út
 Gere um feedback completo e acolhedor em PORTUGUÊS:
 1) encouragementPt: uma mensagem curta, calorosa e motivadora no topo reconhecendo o esforço do Silvestre e destacando um ponto positivo real do atendimento.
 2) Avalie se Silvestre passou as INFORMAÇÕES CORRETAS da Pousada Denada (horários do café 8h–10h servido em bandeja no restaurante, restaurante 12h–21h, piscina única até 20h, taxa de R$ 4 por toalha, Wi-Fi Denada/denada00, proibição de caixinha de som, manutenção 8h–17h, luzes de emergência, Dia Feliz Turismo como parceira independente sem chutar preço, pagamento do restaurante na véspera se sair antes do café, táxi/jardineira). Preencha pousadaInfoAccurate (boolean) e pousadaAccuracyPt explicando o que acertou ou o que faltou/divergiu.
-3) 3 a 5 observações úteis (erros reais ou oportunidades de melhoria). IMPORTANTE SOBRE RECONHECIMENTO DE VOZ (ASR): Se um trecho transcrito parecer falha do reconhecimento automático de voz — por exemplo palavras que soam parecidas foneticamente ("breakfast fresh" em vez de "breakfast is", "the nada" em vez de "Denada", cortes de microfone) — marque possibleAsrGlitch: true e NÃO desconte nota de Fluência, Clareza ou Cordialidade por causa disso! Se for erro real de gramática, vocabulário ou construção de frase do aluno, marque possibleAsrGlitch: false.
+3) 3 a 5 observações úteis (erros reais ou oportunidades de melhoria).
+   - IMPORTANTE SOBRE PEDIDOS DE REPETIÇÃO: Se Silvestre pedir para o hóspede falar mais devagar ou repetir (ex.: "Sorry, could you say that again more slowly, please?"), NÃO desconte nota de Fluência, Clareza ou Cordialidade e NÃO liste esse pedido como erro — pedir para repetir com educação é postura profissional em hotelaria!
+   - IMPORTANTE SOBRE RECONHECIMENTO DE VOZ (ASR): Se um trecho transcrito parecer falha do reconhecimento automático de voz — por exemplo palavras que soam parecidas foneticamente ("breakfast fresh" em vez de "breakfast is", "the nada" em vez de "Denada", cortes de microfone) — marque possibleAsrGlitch: true e NÃO desconte nota de Fluência, Clareza ou Cordialidade por causa disso! Se for erro real de gramática, vocabulário ou construção de frase do aluno, marque possibleAsrGlitch: false.
 4) 2 a 3 frases mais profissionais/educadas de hotelaria úteis para esse cenário.
-5) Notas de 1 a 5 para Fluência, Clareza e Cordialidade (justas e sem penalizar prováveis falhas de reconhecimento de voz).`,
+5) Notas de 1 a 5 para Fluência, Clareza e Cordialidade (justas e sem penalizar pedidos para repetir nem prováveis falhas de reconhecimento de voz).`,
     config: {
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       responseMimeType: "application/json",

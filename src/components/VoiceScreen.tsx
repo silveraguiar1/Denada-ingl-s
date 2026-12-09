@@ -4,13 +4,16 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Check,
-  Eye,
-  EyeOff,
+  ChevronDown,
+  ChevronUp,
+  Gauge,
   HelpCircle,
+  Languages,
   Mic,
   MicOff,
   PhoneCall,
   PhoneOff,
+  Rewind,
   RotateCcw,
   Shuffle,
   Volume2,
@@ -18,7 +21,13 @@ import {
 import { GoogleGenAI, LiveServerMessage, Modality } from "@google/genai";
 import { getPhotoForVoiceScenario } from "../data/pousadaPhotos";
 import { postJsonApi } from "../services/api";
-import { formatMicErrorPt, LiveAudioEngine, playGeminiTTS } from "../services/audio";
+import {
+  formatMicErrorPt,
+  LiveAudioEngine,
+  playGeminiTTS,
+  stopTTSPlayback,
+} from "../services/audio";
+import { loadGuestSpeed, saveGuestSpeed } from "../services/storage";
 import { triggerHaptic } from "../utils/haptics";
 import {
   ACCENTS,
@@ -26,6 +35,8 @@ import {
   AppState,
   ConversationFeedback,
   ConversationRecord,
+  GUEST_SPEEDS,
+  GuestSpeedId,
   PERSONALITIES,
   PersonalityId,
   ScenarioId,
@@ -116,6 +127,19 @@ function computeWordHighlights(userSaid: string, corrected: string) {
   };
 }
 
+function buildMidCallSpeedContext(speed: GuestSpeedId): string {
+  switch (speed) {
+    case "very_slow":
+      return "[SYSTEM INSTRUCTION UPDATE: The receptionist changed speed to VERY SLOW. From your VERY NEXT reply onward, speak VERY SLOWLY, articulating every word clearly with brief pauses between phrases, keep sentences under 10 words, use simple everyday vocabulary, and ask only one question at a time.]";
+    case "slow":
+      return "[SYSTEM INSTRUCTION UPDATE: The receptionist changed speed to SLOW. From your VERY NEXT reply onward, speak at a calm, slow, unhurried pace with clear articulation and short sentences.]";
+    case "normal":
+      return "[SYSTEM INSTRUCTION UPDATE: The receptionist changed speed to NORMAL. From your VERY NEXT reply onward, speak at a clear, comfortable conversational speed.]";
+    case "natural":
+      return "[SYSTEM INSTRUCTION UPDATE: The receptionist changed speed to NATURAL. From your VERY NEXT reply onward, speak at full authentic native speed and rhythm.]";
+  }
+}
+
 export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   state,
   onSaveToSrs,
@@ -125,11 +149,16 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   const [scenario, setScenario] = useState<VoiceScenarioId>("first_night");
   const [accent, setAccent] = useState<AccentId>("american");
   const [personality, setPersonality] = useState<PersonalityId>("polite");
+  const [guestSpeed, setGuestSpeed] = useState<GuestSpeedId>(() =>
+    loadGuestSpeed(state.level)
+  );
 
   const [micError, setMicError] = useState<string | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
-  const [showTranscript, setShowTranscript] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showSpeedPickerLive, setShowSpeedPickerLive] = useState(false);
+  const [speedChangedNotice, setSpeedChangedNotice] = useState<string | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [guestSpeaking, setGuestSpeaking] = useState(false);
   const [guestThinking, setGuestThinking] = useState(false);
@@ -139,6 +168,11 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
   const [helpHint, setHelpHint] = useState<HelpHint | null>(null);
   const [loadingHint, setLoadingHint] = useState(false);
+
+  const [replayingGuestAudio, setReplayingGuestAudio] = useState(false);
+  const [translatingGuest, setTranslatingGuest] = useState(false);
+  const [translationCache, setTranslationCache] = useState<Record<string, string>>({});
+  const [translatedGuestText, setTranslatedGuestText] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<ConversationFeedback | null>(null);
   const [leveledUpTo, setLeveledUpTo] = useState<number | null>(null);
@@ -154,6 +188,9 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   const lastActivityAtRef = useRef<number>(Date.now());
   const lastUserSpeechAtRef = useRef<number>(0);
   const hintTriggeredForTurnRef = useRef<boolean>(false);
+  const replayingTtsRef = useRef<boolean>(false);
+  const activeVoiceNameRef = useRef<string>("Zephyr");
+  const speedNoticeTimerRef = useRef<number | null>(null);
   const callStartAtRef = useRef<number>(Date.now());
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -171,6 +208,8 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   const selectedAccentMeta = ACCENTS.find((a) => a.id === accent) || ACCENTS[0];
   const selectedPersonalityMeta =
     PERSONALITIES.find((p) => p.id === personality) || PERSONALITIES[0];
+  const selectedSpeedMeta =
+    GUEST_SPEEDS.find((sp) => sp.id === guestSpeed) || GUEST_SPEEDS[0];
   const guestPersona = GUEST_PERSONAS[accent][personality];
 
   const mapVoiceScenarioToSrsScenario = (id: VoiceScenarioId): ScenarioId => {
@@ -200,7 +239,9 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   useEffect(() => {
     return () => {
       closingCallRef.current = true;
+      stopTTSPlayback();
       if (farewellTimerRef.current) window.clearTimeout(farewellTimerRef.current);
+      if (speedNoticeTimerRef.current) window.clearTimeout(speedNoticeTimerRef.current);
       try {
         liveSessionRef.current?.close();
       } catch {
@@ -312,6 +353,115 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     }
   };
 
+  const handleSelectGuestSpeed = (nextSpeed: GuestSpeedId) => {
+    triggerHaptic("tap");
+    setGuestSpeed(nextSpeed);
+    saveGuestSpeed(nextSpeed);
+
+    if (stage === "live" && liveSessionRef.current && !closingCallRef.current) {
+      const label = GUEST_SPEEDS.find((s) => s.id === nextSpeed)?.label || nextSpeed;
+      try {
+        liveSessionRef.current.sendClientContent({
+          turns: [
+            {
+              role: "user",
+              parts: [{ text: buildMidCallSpeedContext(nextSpeed) }],
+            },
+          ],
+          turnComplete: false,
+        });
+        setSpeedChangedNotice(`Ritmo ajustado para "${label}" a partir da próxima fala.`);
+        if (speedNoticeTimerRef.current) window.clearTimeout(speedNoticeTimerRef.current);
+        speedNoticeTimerRef.current = window.setTimeout(() => {
+          setSpeedChangedNotice(null);
+        }, 3500);
+      } catch {
+        // ignore if closing
+      }
+      setShowSpeedPickerLive(false);
+    }
+  };
+
+  const handleRequestRepeatSlower = () => {
+    if (stage !== "live" || !liveSessionRef.current || closingCallRef.current) return;
+    triggerHaptic("tap");
+    audioEngineRef.current?.clearPlaybackQueue();
+    stopTTSPlayback();
+
+    const promptText = "Sorry, could you say that again more slowly, please?";
+    currentGuestTurnTextRef.current = "";
+    hintTriggeredForTurnRef.current = true;
+    lastActivityAtRef.current = Date.now();
+    lastUserSpeechAtRef.current = Date.now();
+    appendTranscriptChunk("user", promptText);
+
+    try {
+      liveSessionRef.current.sendRealtimeInput({
+        text: promptText,
+      });
+    } catch {
+      // ignore if closing
+    }
+  };
+
+  const handleReplayLastGuestTts = async (text: string) => {
+    if (!text.trim() || replayingGuestAudio) return;
+    triggerHaptic("tap");
+    audioEngineRef.current?.clearPlaybackQueue();
+    stopTTSPlayback();
+    replayingTtsRef.current = true;
+    setReplayingGuestAudio(true);
+
+    try {
+      await playGeminiTTS(text, {
+        rate: 0.75,
+        voiceName: activeVoiceNameRef.current || undefined,
+        style: "Speak clearly and calmly, enunciating every word",
+      });
+    } catch {
+      // ignore non-fatal replay error
+    } finally {
+      replayingTtsRef.current = false;
+      setReplayingGuestAudio(false);
+      lastActivityAtRef.current = Date.now();
+    }
+  };
+
+  const handleTranslateLastGuest = async (guestText: string) => {
+    const clean = guestText.trim();
+    if (!clean || translatingGuest) return;
+    triggerHaptic("tap");
+
+    if (translatedGuestText === clean && translationCache[clean]) {
+      setTranslatedGuestText(null);
+      return;
+    }
+    if (translationCache[clean]) {
+      setTranslatedGuestText(clean);
+      return;
+    }
+
+    setTranslatingGuest(true);
+    try {
+      const data = await postJsonApi<{ ptTranslation?: string; ptHint?: string }>(
+        "/api/gemini/help-hint",
+        {
+          translateOnly: true,
+          lastGuestLine: clean,
+        }
+      );
+      const translated = (data.ptTranslation || data.ptHint || "").trim();
+      if (translated) {
+        setTranslationCache((prev) => ({ ...prev, [clean]: translated }));
+        setTranslatedGuestText(clean);
+      }
+    } catch {
+      // non-fatal helper error
+    } finally {
+      setTranslatingGuest(false);
+    }
+  };
+
   const handleRandomGuest = () => {
     triggerHaptic("tap");
     const nextAcc = ACCENTS[Math.floor(Math.random() * ACCENTS.length)].id;
@@ -322,6 +472,7 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
 
   const startCall = async () => {
     triggerHaptic("tap");
+    stopTTSPlayback();
     setMicError(null);
     setNetworkError(null);
     setTranscript([]);
@@ -330,11 +481,15 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     setLeveledUpTo(null);
     setSavedKeys({});
     setMuted(false);
+    setShowSpeedPickerLive(false);
+    setSpeedChangedNotice(null);
+    setTranslatedGuestText(null);
     setGuestSpeaking(false);
     setGuestThinking(false);
     setAutoEndingNotice(false);
     setElapsedSeconds(0);
 
+    replayingTtsRef.current = false;
     hintTriggeredForTurnRef.current = false;
     closingCallRef.current = false;
     autoEndingRef.current = false;
@@ -346,6 +501,7 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     farewellPendingCloseRef.current = false;
     lastUserSpeechAtRef.current = 0;
     if (farewellTimerRef.current) window.clearTimeout(farewellTimerRef.current);
+    if (speedNoticeTimerRef.current) window.clearTimeout(speedNoticeTimerRef.current);
 
     setStage("connecting");
 
@@ -355,6 +511,10 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
     try {
       await engine.start({
         onAudioChunk: (base64Pcm16k, rms) => {
+          if (replayingTtsRef.current) {
+            setMicLevel(0);
+            return;
+          }
           setMicLevel(Math.min(1, rms * 10));
           if (rms > 0.018) {
             lastActivityAtRef.current = Date.now();
@@ -391,7 +551,9 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
         accent,
         personality,
         level: state.level,
+        speed: guestSpeed,
       });
+      activeVoiceNameRef.current = tokenData.voiceName || "Zephyr";
 
       const liveClient = new GoogleGenAI({
         apiKey: tokenData.token,
@@ -554,9 +716,15 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   };
 
   const endCallAndAnalyze = async () => {
+    stopTTSPlayback();
+    replayingTtsRef.current = false;
     if (farewellTimerRef.current) {
       window.clearTimeout(farewellTimerRef.current);
       farewellTimerRef.current = null;
+    }
+    if (speedNoticeTimerRef.current) {
+      window.clearTimeout(speedNoticeTimerRef.current);
+      speedNoticeTimerRef.current = null;
     }
     const duration = Math.max(5, Math.floor((Date.now() - callStartAtRef.current) / 1000));
     closingCallRef.current = true;
@@ -685,13 +853,24 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
       ? "connecting"
       : muted
         ? "muted"
-        : guestSpeaking
+        : guestSpeaking || replayingGuestAudio
           ? "guest"
           : guestThinking
             ? "thinking"
             : "listening";
 
-  const liveCaptions = transcript.slice(-4);
+  const lastGuestEntry = useMemo(() => {
+    return [...transcript].reverse().find((t) => t.role === "guest") || null;
+  }, [transcript]);
+
+  const lastUserEntry = useMemo(() => {
+    return [...transcript].reverse().find((t) => t.role === "user") || null;
+  }, [transcript]);
+
+  const activeTranslation =
+    lastGuestEntry && translatedGuestText === lastGuestEntry.text
+      ? translationCache[lastGuestEntry.text]
+      : null;
 
   // --- STAGE: SETUP ---
   if (stage === "setup") {
@@ -743,7 +922,7 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
                 {guestPersona.name}
               </p>
               <p className="text-sm text-[#9AA6AC]">
-                {guestPersona.country} · Humor {selectedPersonalityMeta.label}
+                {guestPersona.country} · Humor {selectedPersonalityMeta.label} · Ritmo {selectedSpeedMeta.label}
               </p>
             </div>
           </div>
@@ -912,6 +1091,39 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
           </section>
         </div>
 
+        {/* 4. Velocidade do hóspede */}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold text-[#F2EDE4]">4. Velocidade do hóspede</h2>
+            <span className="text-sm text-[#9AA6AC]">
+              Padrão recomendado no Nível {state.level}:{" "}
+              <strong className="text-amber-300">
+                {state.level <= 1 ? "Bem devagar" : state.level <= 3 ? "Devagar" : "Normal"}
+              </strong>
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {GUEST_SPEEDS.map((sp) => {
+              const active = guestSpeed === sp.id;
+              return (
+                <button
+                  key={sp.id}
+                  type="button"
+                  onClick={() => handleSelectGuestSpeed(sp.id)}
+                  className={`text-left rounded-2xl p-4 border transition active:scale-[0.98] min-h-[76px] ${
+                    active
+                      ? "bg-amber-500/15 border-amber-500/60 shadow-[0_8px_24px_-12px_rgba(245,158,11,0.3)]"
+                      : "bg-[#161C20] border-white/[0.08] hover:border-white/25"
+                  }`}
+                >
+                  <p className="text-sm font-bold text-[#F2EDE4]">{sp.label}</p>
+                  <p className="text-sm text-[#9AA6AC] mt-1 leading-snug">{sp.detail}</p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Sticky/Thumb Start CTA */}
         <div className="pt-1">
           <button
@@ -950,47 +1162,86 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   // --- STAGE: CONNECTING OR LIVE CALL ---
   if (stage === "connecting" || stage === "live") {
     return (
-      <div className="space-y-5 animate-page-enter">
-        {/* Guest Card + Live Telemetry Header */}
-        <div className="rounded-2xl bg-[#161C20] border border-white/[0.08] p-4 sm:p-5 flex items-center justify-between gap-3 shadow-[0_12px_34px_-16px_rgba(0,0,0,0.75)]">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/12 border border-amber-400/30 flex items-center justify-center text-2xl shrink-0">
-              <span role="img" aria-label={guestPersona.country}>
-                {guestPersona.flag}
-              </span>
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-emerald-400 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{stage === "connecting" ? "Chamando" : "Ao vivo"}</span>
-                <span className="text-[#9AA6AC]">·</span>
-                <span className="font-mono-num text-[#F2EDE4]">
-                  {formatTimer(elapsedSeconds)}
+      <div className="space-y-4 animate-page-enter">
+        {/* Guest Card + Live Telemetry Header + Quick Speed Toggle */}
+        <div className="rounded-2xl bg-[#161C20] border border-white/[0.08] p-4 sm:p-5 space-y-3 shadow-[0_12px_34px_-16px_rgba(0,0,0,0.75)]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/12 border border-amber-400/30 flex items-center justify-center text-2xl shrink-0">
+                <span role="img" aria-label={guestPersona.country}>
+                  {guestPersona.flag}
                 </span>
               </div>
-              <p className="font-display text-base sm:text-lg font-bold text-[#F2EDE4] truncate mt-0.5">
-                {guestPersona.name} · {guestPersona.country}
-              </p>
-              <p className="text-sm text-[#9AA6AC] truncate">
-                {selectedPersonalityMeta.label} · {selectedScenarioMeta.shortTitle}
-              </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-sm text-emerald-400 font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>{stage === "connecting" ? "Chamando" : "Ao vivo"}</span>
+                  <span className="text-[#9AA6AC]">·</span>
+                  <span className="font-mono-num text-[#F2EDE4]">
+                    {formatTimer(elapsedSeconds)}
+                  </span>
+                </div>
+                <p className="font-display text-base sm:text-lg font-bold text-[#F2EDE4] truncate mt-0.5">
+                  {guestPersona.name} · {guestPersona.country}
+                </p>
+                <p className="text-sm text-[#9AA6AC] truncate">
+                  {selectedPersonalityMeta.label} · {selectedScenarioMeta.shortTitle}
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("tap");
+                setShowSpeedPickerLive((v) => !v);
+              }}
+              aria-expanded={showSpeedPickerLive}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E262C] border border-amber-400/35 text-sm font-semibold text-amber-200 flex items-center gap-1.5 shrink-0 hover:bg-[#253038] active:scale-[0.97] transition"
+            >
+              <Gauge className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>{selectedSpeedMeta.label}</span>
+              {showSpeedPickerLive ? (
+                <ChevronUp className="w-4 h-4 text-[#9AA6AC]" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-[#9AA6AC]" />
+              )}
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowTranscript((v) => !v)}
-            aria-label={showTranscript ? "Ocultar legendas" : "Ver legendas"}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E262C] border border-white/10 text-sm font-medium text-[#D6DEE2] flex items-center gap-1.5 shrink-0 active:scale-[0.97] transition"
-          >
-            {showTranscript ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            <span className="hidden sm:inline">
-              {showTranscript ? "Ocultar legendas" : "Ver legendas"}
-            </span>
-          </button>
+          {showSpeedPickerLive && (
+            <div className="pt-2 border-t border-white/[0.08] space-y-2 animate-page-enter">
+              <p className="text-sm font-medium text-[#B7C2C7]">
+                Velocidade do hóspede (vale a partir da próxima fala):
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {GUEST_SPEEDS.map((sp) => {
+                  const active = guestSpeed === sp.id;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => handleSelectGuestSpeed(sp.id)}
+                      className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-semibold transition active:scale-[0.97] ${
+                        active
+                          ? "bg-amber-500 text-slate-950 border-amber-400"
+                          : "bg-[#11161A] text-[#E5E9EC] border-white/10 hover:border-white/25"
+                      }`}
+                    >
+                      {sp.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {speedChangedNotice && (
+            <p className="text-sm text-amber-300 font-medium">{speedChangedNotice}</p>
+          )}
         </div>
 
-        {/* Animated Reactive Orb + Live Subtitles Below */}
+        {/* Animated Reactive Orb + Always-Visible English Guest Caption */}
         <div className="rounded-3xl bg-[#13191D] border border-white/[0.08] p-5 sm:p-7 space-y-5 shadow-[0_16px_44px_-20px_rgba(0,0,0,0.85)]">
           <VoiceOrb
             mode={liveOrbMode}
@@ -1004,44 +1255,127 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
             </div>
           )}
 
-          {/* Live Subtitles / Captions directly under the Orb */}
-          {showTranscript && (
-            <div className="border-t border-white/[0.08] pt-4 space-y-2.5">
-              <p className="text-sm font-semibold text-[#9AA6AC]">Legendas ao vivo</p>
-              <div className="max-h-56 overflow-y-auto space-y-3 pr-1">
-                {liveCaptions.length === 0 ? (
-                  <p className="text-sm text-[#9AA6AC] py-2">
-                    {stage === "connecting"
-                      ? "Conectando áudio com o hóspede..."
-                      : "Aguarde a saudação inicial do hóspede..."}
-                  </p>
-                ) : (
-                  liveCaptions.map((item, idx) => (
-                    <div
-                      key={`${item.timestamp}-${idx}`}
-                      className={`flex flex-col ${
-                        item.role === "user" ? "items-end" : "items-start"
-                      }`}
-                    >
-                      <span className="text-sm text-[#9AA6AC] mb-1">
-                        {item.role === "user" ? "Você (Recepção)" : guestPersona.name}
-                      </span>
+          {/* Always-Visible English Guest Subtitle + Traduzir Button */}
+          <div className="border-t border-white/[0.08] pt-4 space-y-3">
+            <div className="rounded-2xl bg-[#1A2227] border border-white/10 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-amber-300">
+                  Legenda do hóspede (inglês)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    lastGuestEntry && void handleTranslateLastGuest(lastGuestEntry.text)
+                  }
+                  disabled={!lastGuestEntry || translatingGuest}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#253038] border border-white/15 text-sm font-semibold text-[#F2EDE4] flex items-center gap-2 hover:bg-[#2E3C46] active:scale-[0.97] transition disabled:opacity-50"
+                >
+                  <Languages className="w-4 h-4 text-amber-400" />
+                  <span>{activeTranslation ? "Ocultar tradução" : "Traduzir"}</span>
+                </button>
+              </div>
+
+              <p className="text-base sm:text-lg font-medium text-[#F2EDE4] leading-relaxed">
+                {lastGuestEntry
+                  ? lastGuestEntry.text
+                  : stage === "connecting"
+                    ? "Conectando áudio com o hóspede..."
+                    : "Aguardando o hóspede falar..."}
+              </p>
+
+              {translatingGuest && (
+                <BlockSkeleton lines={1} label="Traduzindo fala do hóspede..." />
+              )}
+
+              {!translatingGuest && activeTranslation && (
+                <div className="rounded-xl bg-[#11161A] border border-amber-400/25 px-3.5 py-2.5 text-sm sm:text-base text-amber-200 leading-relaxed">
+                  <strong className="text-amber-300">Em português:</strong>{" "}
+                  {activeTranslation}
+                </div>
+              )}
+            </div>
+
+            {/* Latest Receptionist Speech + Optional Full History Toggle */}
+            {lastUserEntry && (
+              <div className="rounded-xl bg-amber-500/12 border border-amber-500/25 px-4 py-2.5 text-sm text-[#F2EDE4]">
+                <span className="font-semibold text-amber-300">Você disse: </span>
+                <span>{lastUserEntry.text}</span>
+              </div>
+            )}
+
+            {transcript.length > 2 && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((v) => !v)}
+                  className="min-h-[44px] text-sm font-medium text-[#9AA6AC] hover:text-[#F2EDE4] flex items-center gap-1.5"
+                >
+                  {showHistory ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                  <span>
+                    {showHistory
+                      ? "Ocultar falas anteriores"
+                      : `Ver falas anteriores (${transcript.length})`}
+                  </span>
+                </button>
+
+                {showHistory && (
+                  <div className="mt-2 max-h-44 overflow-y-auto space-y-2 pr-1">
+                    {transcript.map((item, idx) => (
                       <div
-                        className={`rounded-2xl px-4 py-2.5 text-sm sm:text-base max-w-[90%] leading-relaxed ${
-                          item.role === "user"
-                            ? "bg-amber-500/18 text-[#F2EDE4] border border-amber-500/30"
-                            : "bg-[#1B2328] text-[#E5E9EC] border border-white/10"
-                        }`}
+                        key={`${item.timestamp}-${idx}`}
+                        className="rounded-xl bg-[#11161A] border border-white/[0.06] px-3.5 py-2 text-sm text-[#D2DBE0]"
                       >
+                        <strong
+                          className={
+                            item.role === "user" ? "text-amber-300" : "text-white"
+                          }
+                        >
+                          {item.role === "user" ? "Você: " : `${guestPersona.name}: `}
+                        </strong>
                         {item.text}
                       </div>
-                    </div>
-                  ))
+                    ))}
+                    <div ref={transcriptEndRef} />
+                  </div>
                 )}
-                <div ref={transcriptEndRef} />
               </div>
-            </div>
-          )}
+            )}
+          </div>
+        </div>
+
+        {/* Always-Visible Large Speed & Comprehension Buttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={handleRequestRepeatSlower}
+            disabled={stage === "connecting" || !lastGuestEntry}
+            className="min-h-[56px] px-4 py-3 rounded-2xl bg-[#1A242B] border border-amber-400/45 text-[#F2EDE4] font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 hover:bg-[#223039] active:scale-[0.97] transition disabled:opacity-50 shadow-[0_8px_24px_-12px_rgba(245,158,11,0.28)]"
+          >
+            <Rewind className="w-5 h-5 text-amber-400 shrink-0" />
+            <span>Repetir mais devagar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              lastGuestEntry && void handleReplayLastGuestTts(lastGuestEntry.text)
+            }
+            disabled={!lastGuestEntry || replayingGuestAudio}
+            className="min-h-[56px] px-4 py-3 rounded-2xl bg-[#1A242B] border border-white/15 text-[#F2EDE4] font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 hover:bg-[#223039] active:scale-[0.97] transition disabled:opacity-50"
+          >
+            <Volume2
+              className={`w-5 h-5 shrink-0 ${
+                replayingGuestAudio ? "text-emerald-400 animate-pulse" : "text-amber-400"
+              }`}
+            />
+            <span>
+              {replayingGuestAudio ? "Tocando a 0,75x..." : "Ouvir de novo (0,75x)"}
+            </span>
+          </button>
         </div>
 
         {/* Stuck / Help Hint Card */}

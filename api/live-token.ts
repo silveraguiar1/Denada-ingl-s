@@ -23,6 +23,7 @@ export async function GET(request: Request) {
       accent: url.searchParams.get("accent") || "american",
       personality: url.searchParams.get("personality") || "polite",
       level: Number(url.searchParams.get("level") || "1"),
+      speed: url.searchParams.get("speed") || undefined,
     });
     return jsonResponse(result);
   } catch (err) {

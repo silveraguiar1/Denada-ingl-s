@@ -343,6 +343,14 @@ export async function playGeminiTTS(
 
   await new Promise<void>((resolve, reject) => {
     const audio = new Audio(`data:audio/wav;base64,${base64Wav}`);
+    const pitchAudio = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    pitchAudio.preservesPitch = true;
+    pitchAudio.mozPreservesPitch = true;
+    pitchAudio.webkitPreservesPitch = true;
     audio.playbackRate = rate;
     activeAudioEl = audio;
     audio.onended = () => {

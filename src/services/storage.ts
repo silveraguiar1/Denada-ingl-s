@@ -4,6 +4,8 @@ import {
   ConversationRecord,
   DailyProgress,
   FrequentErrorRecord,
+  getDefaultGuestSpeed,
+  GuestSpeedId,
   ScenarioId,
   SrsCard,
   SrsRating,
@@ -14,6 +16,28 @@ const DB_VERSION = 1;
 const STORE_NAME = "app_state";
 const STATE_KEY = "primary";
 const LS_FALLBACK_KEY = "denada_english_state_v1";
+const LS_GUEST_SPEED_KEY = "denada_guest_speed_v1";
+const VALID_SPEEDS = new Set<GuestSpeedId>(["very_slow", "slow", "normal", "natural"]);
+
+export function loadGuestSpeed(level: number): GuestSpeedId {
+  try {
+    const saved = localStorage.getItem(LS_GUEST_SPEED_KEY);
+    if (saved && VALID_SPEEDS.has(saved as GuestSpeedId)) {
+      return saved as GuestSpeedId;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return getDefaultGuestSpeed(level);
+}
+
+export function saveGuestSpeed(speed: GuestSpeedId): void {
+  try {
+    localStorage.setItem(LS_GUEST_SPEED_KEY, speed);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function getTodayDateKey(): string {
   const d = new Date();

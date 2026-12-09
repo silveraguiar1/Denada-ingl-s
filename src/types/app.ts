@@ -26,6 +26,41 @@ export type VoiceScenarioId =
 
 export type AccentId = "american" | "british" | "australian" | "european";
 export type PersonalityId = "polite" | "rushed" | "confused" | "demanding";
+export type GuestSpeedId = "very_slow" | "slow" | "normal" | "natural";
+
+export const GUEST_SPEEDS: Array<{
+  id: GuestSpeedId;
+  label: string;
+  detail: string;
+}> = [
+  {
+    id: "very_slow",
+    label: "Bem devagar",
+    detail: "Palavra por palavra, pausas claras e frases curtas (até 10 palavras)",
+  },
+  {
+    id: "slow",
+    label: "Devagar",
+    detail: "Ritmo calmo, pausado e vocabulário acessível",
+  },
+  {
+    id: "normal",
+    label: "Normal",
+    detail: "Velocidade de conversa clara e confortável",
+  },
+  {
+    id: "natural",
+    label: "Natural",
+    detail: "Ritmo real de hóspede nativo em hotelaria",
+  },
+];
+
+export function getDefaultGuestSpeed(level: number): GuestSpeedId {
+  if (level <= 1) return "very_slow";
+  if (level <= 3) return "slow";
+  if (level === 4) return "normal";
+  return "natural";
+}
 
 export interface ScenarioMeta {
   id: ScenarioId;
