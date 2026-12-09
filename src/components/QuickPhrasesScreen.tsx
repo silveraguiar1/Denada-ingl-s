@@ -22,8 +22,10 @@ import {
   VoiceClipRecorder,
 } from "../services/audio";
 import { AppState, SCENARIOS, ScenarioId } from "../types/app";
+import { triggerHaptic } from "../utils/haptics";
 import { CategoryScroller } from "./CategoryScroller";
 import { MicPermissionCard } from "./MicPermissionCard";
+import { BlockSkeleton } from "./SkeletonCard";
 
 interface QuickPhrasesScreenProps {
   state: AppState;
@@ -168,6 +170,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
       notesPt: `${howToResult.pronunciationHintPt} · ${howToResult.usageNotePt}`,
       source: "how_do_i_say",
     });
+    triggerHaptic("success");
     setSavedHowTo(true);
   };
 
@@ -185,6 +188,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
       notesPt: card.notesPt,
       source: "how_do_i_say",
     });
+    triggerHaptic("success");
     setSavedIds((prev) => ({ ...prev, [card.id]: true }));
   };
 
@@ -196,6 +200,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
   const handleCopyTemplate = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
+      triggerHaptic("success");
       setCopiedId(id);
       window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2500);
     } catch {
@@ -207,18 +212,20 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs text-amber-400 font-semibold">
+          <p className="text-sm text-amber-400 font-semibold">
             Cola de bolso · Pousada Denada (Barra Grande)
           </p>
-          <h1 className="text-2xl font-bold text-[#F2EDE4] mt-1">Frases Rápidas</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2EDE4] mt-1 tracking-tight">
+            Frases Rápidas
+          </h1>
         </div>
 
         {/* Sub-tab Switcher: Frases vs Modelos */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#161C20] border border-white/10 self-start sm:self-auto">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#161C20] border border-white/[0.08] self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setSubTab("phrases")}
-            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+            className={`min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition active:scale-[0.97] ${
               subTab === "phrases"
                 ? "bg-amber-500 text-slate-950"
                 : "text-[#9AA6AC] hover:text-[#F2EDE4]"
@@ -229,13 +236,13 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
           <button
             type="button"
             onClick={() => setSubTab("templates")}
-            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition ${
+            className={`min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition active:scale-[0.97] ${
               subTab === "templates"
                 ? "bg-amber-500 text-slate-950"
                 : "text-[#9AA6AC] hover:text-[#F2EDE4]"
             }`}
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-4 h-4" />
             <span>Modelos (3)</span>
           </button>
         </div>
@@ -259,7 +266,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
           </div>
 
           {errorMsg && (
-            <div role="alert" className="rounded-xl bg-rose-950/50 border border-rose-500/30 p-3 text-xs text-rose-100">
+            <div role="alert" className="rounded-xl bg-rose-950/50 border border-rose-500/30 p-3 text-sm text-rose-100">
               {errorMsg}
             </div>
           )}
@@ -272,11 +279,11 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
               return (
                 <article
                   key={tpl.id}
-                  className="rounded-3xl bg-[#161C20] border border-white/10 p-5 space-y-4"
+                  className="rounded-3xl bg-[#161C20] border border-white/[0.08] shadow-lg shadow-black/20 p-5 space-y-4"
                 >
                   <div>
                     <h2 className="text-lg font-bold text-[#F2EDE4]">{tpl.title}</h2>
-                    <p className="text-[13px] text-[#B7C2C7] mt-1">{tpl.subtitle}</p>
+                    <p className="text-sm text-[#B7C2C7] mt-1">{tpl.subtitle}</p>
                   </div>
 
                   <pre className="whitespace-pre-wrap font-sans text-sm text-[#E5E9EC] bg-[#0D1114] border border-white/10 rounded-2xl p-4 leading-relaxed">
@@ -287,7 +294,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCopyTemplate(tpl.id, renderedText)}
-                      className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+                      className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition active:scale-[0.97] ${
                         isCopied
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                           : "bg-amber-500 text-slate-950 hover:bg-amber-400"
@@ -301,7 +308,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                       type="button"
                       onClick={() => void handlePlay(`tpl-${tpl.id}-n`, renderedText, 1)}
                       disabled={playingKey !== null}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
                     >
                       {playingKey === `tpl-${tpl.id}-n` ? (
                         <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -315,7 +322,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                       type="button"
                       onClick={() => void handlePlay(`tpl-${tpl.id}-s`, renderedText, 0.7)}
                       disabled={playingKey !== null}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
                     >
                       {playingKey === `tpl-${tpl.id}-s` ? (
                         <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -332,15 +339,19 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
         </div>
       ) : (
         <>
+          {loadingHowTo && (
+            <BlockSkeleton lines={3} label="Traduzindo com os dados da Pousada Denada..." />
+          )}
+
           {/* Highlighted Top Card for "Como eu digo...?" Result */}
-          {howToResult && (
+          {!loadingHowTo && howToResult && (
             <section
               aria-live="polite"
               className="rounded-3xl bg-[#1A242B] border-2 border-amber-400/60 p-5 space-y-4 shadow-xl"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-amber-400">
+                  <p className="text-sm font-bold text-amber-400">
                     Resposta pronta · &ldquo;{howToResult.ptRequest}&rdquo;
                   </p>
                   <p className="text-xl sm:text-2xl font-bold text-[#F2EDE4] leading-snug">
@@ -358,13 +369,13 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
               </div>
 
               <div className="space-y-1">
-                <p className="text-xs text-[#9AA6AC]">Versão mais simples:</p>
+                <p className="text-sm text-[#9AA6AC]">Versão mais simples:</p>
                 <p className="text-sm font-medium text-amber-200">
                   {howToResult.simplerEnglish}
                 </p>
               </div>
 
-              <p className="text-xs text-[#C7D0D4] leading-relaxed">
+              <p className="text-sm text-[#C7D0D4] leading-relaxed">
                 <strong className="text-white">Pronúncia:</strong>{" "}
                 {howToResult.pronunciationHintPt}
                 {" · "}
@@ -378,7 +389,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                     void handlePlay("howto-normal", howToResult.politeEnglish, 1)
                   }
                   disabled={playingKey !== null}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#24313A] text-xs font-semibold text-[#F2EDE4] flex items-center gap-2 hover:bg-[#2C3C47] disabled:opacity-50"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#24313A] text-sm font-semibold text-[#F2EDE4] flex items-center gap-2 hover:bg-[#2C3C47] active:scale-[0.97] disabled:opacity-50"
                 >
                   {playingKey === "howto-normal" ? (
                     <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -394,7 +405,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                     void handlePlay("howto-slow", howToResult.politeEnglish, 0.7)
                   }
                   disabled={playingKey !== null}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#24313A] text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#2C3C47] disabled:opacity-50"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#24313A] text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#2C3C47] active:scale-[0.97] disabled:opacity-50"
                 >
                   {playingKey === "howto-slow" ? (
                     <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -408,7 +419,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                   type="button"
                   onClick={handleSaveHowTo}
                   disabled={savedHowTo}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${
+                  className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition active:scale-[0.97] ${
                     savedHowTo
                       ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                       : "bg-amber-500 text-slate-950 hover:bg-amber-400"
@@ -426,10 +437,10 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
           )}
 
           {/* "Como eu digo...?" instant input */}
-          <section className="rounded-3xl bg-[#161C20] border border-white/10 p-5 space-y-4">
+          <section className="rounded-3xl bg-[#161C20] border border-white/[0.08] shadow-lg shadow-black/20 p-5 space-y-4">
             <div>
               <h2 className="text-base font-bold text-[#F2EDE4]">Como eu digo...?</h2>
-              <p className="text-[13px] text-[#B7C2C7] mt-1">
+              <p className="text-sm text-[#B7C2C7] mt-1">
                 Fale ou digite em português usando os dados oficiais da Pousada Denada.
               </p>
             </div>
@@ -453,7 +464,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                   onClick={() => void toggleVoiceHowTo()}
                   disabled={loadingHowTo}
                   aria-label={recording ? "Parar gravação" : "Falar em português"}
-                  className={`min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center transition shrink-0 ${
+                  className={`min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center transition active:scale-[0.97] shrink-0 ${
                     recording
                       ? "bg-rose-600 text-white"
                       : "bg-[#1F272D] border border-white/15 text-amber-400 hover:bg-[#273138]"
@@ -469,7 +480,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
               <button
                 type="submit"
                 disabled={loadingHowTo || !ptQuery.trim()}
-                className="min-h-[48px] px-5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-amber-400 transition disabled:opacity-50 shrink-0"
+                className="min-h-[48px] px-5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-amber-400 active:scale-[0.97] transition disabled:opacity-50 shrink-0"
               >
                 {loadingHowTo ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -483,7 +494,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
             {errorMsg && (
               <div
                 role="alert"
-                className="rounded-xl bg-rose-950/50 border border-rose-500/30 p-3 text-xs text-rose-100"
+                className="rounded-xl bg-rose-950/50 border border-rose-500/30 p-3 text-sm text-rose-100"
               >
                 {errorMsg}
               </div>
@@ -526,7 +537,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                 return (
                   <div
                     key={card.id}
-                    className="rounded-2xl bg-[#161C20] border border-white/10 p-4 space-y-3"
+                    className="rounded-2xl bg-[#161C20] border border-white/[0.08] shadow-md shadow-black/15 p-4 space-y-3"
                   >
                     <div className="flex items-start gap-3">
                       <img
@@ -536,7 +547,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                         className="w-16 h-12 sm:w-20 sm:h-14 rounded-xl object-cover border border-white/10 shrink-0"
                       />
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="text-[13px] text-[#9AA6AC]">
+                        <p className="text-sm text-[#9AA6AC]">
                           {SCENARIOS.find((s) => s.id === card.scenario)?.shortTitle}
                         </p>
                         <p className="text-base font-bold text-[#F2EDE4] leading-snug">
@@ -555,7 +566,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                           void handlePlay(`${card.id}-normal`, card.enSentence, 1)
                         }
                         disabled={playingKey !== null}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] transition disabled:opacity-50"
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] transition disabled:opacity-50"
                       >
                         {playingKey === `${card.id}-normal` ? (
                           <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -571,7 +582,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                           void handlePlay(`${card.id}-slow`, card.enSentence, 0.7)
                         }
                         disabled={playingKey !== null}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] transition disabled:opacity-50"
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] transition disabled:opacity-50"
                       >
                         {playingKey === `${card.id}-slow` ? (
                           <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -585,7 +596,7 @@ export const QuickPhrasesScreen: React.FC<QuickPhrasesScreenProps> = ({
                         type="button"
                         onClick={() => handleSaveCard(card)}
                         disabled={isSaved}
-                        className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ml-auto ${
+                        className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition active:scale-[0.97] ml-auto ${
                           isSaved
                             ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                             : "bg-amber-500 text-slate-950 hover:bg-amber-400"

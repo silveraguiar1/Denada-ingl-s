@@ -19,8 +19,10 @@ import {
   VoiceClipRecorder,
 } from "../services/audio";
 import { AppState, SCENARIOS, ScenarioId, ShadowingPhrase } from "../types/app";
+import { triggerHaptic } from "../utils/haptics";
 import { CategoryScroller } from "./CategoryScroller";
 import { MicPermissionCard } from "./MicPermissionCard";
+import { BlockSkeleton } from "./SkeletonCard";
 
 interface ShadowingScreenProps {
   state: AppState;
@@ -158,6 +160,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
     setErrorMsg(null);
 
     if (!recording) {
+      triggerHaptic("tap");
       const rec = new VoiceClipRecorder();
       recorderRef.current = rec;
       try {
@@ -171,6 +174,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
       return;
     }
 
+    triggerHaptic("tap");
     setRecording(false);
     setEvaluating(true);
     try {
@@ -213,6 +217,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
       notesPt: currentPhrase.focusSoundPt,
       source: "custom",
     });
+    triggerHaptic("success");
     setSavedIds((prev) => ({ ...prev, [currentPhrase.id]: true }));
   };
 
@@ -220,10 +225,10 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs text-amber-400 font-semibold">
+          <p className="text-sm text-amber-400 font-semibold">
             Shadowing · Nível {state.level} (i+1)
           </p>
-          <h1 className="text-2xl font-bold text-[#F2EDE4] mt-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2EDE4] mt-1 tracking-tight">
             Ouvir e Repetir no Ritmo Nativo
           </h1>
           <p className="text-sm text-[#9AA6AC] mt-1">
@@ -235,7 +240,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
           type="button"
           onClick={() => void handleGenerateMore()}
           disabled={generatingPhrases}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#161C20] border border-white/15 text-xs font-semibold text-[#F2EDE4] flex items-center justify-center gap-2 hover:bg-[#1E262C] transition shrink-0 disabled:opacity-60"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#161C20] border border-white/15 text-sm font-semibold text-[#F2EDE4] flex items-center justify-center gap-2 hover:bg-[#1E262C] active:scale-[0.97] transition shrink-0 disabled:opacity-60"
         >
           {generatingPhrases ? (
             <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -245,6 +250,10 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
           <span>Gerar novas frases</span>
         </button>
       </div>
+
+      {generatingPhrases && (
+        <BlockSkeleton lines={2} label="Criando novas frases da Pousada Denada..." />
+      )}
 
       {/* Edge-Faded Horizontal Categories (no scrollbar) */}
       <CategoryScroller
@@ -269,7 +278,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
       {currentPhrase && (() => {
         const phrasePhoto = getPhotoForPhrase(currentPhrase.scenario, currentPhrase.enSentence);
         return (
-        <div className="rounded-3xl bg-[#161C20] border border-white/10 p-5 sm:p-7 space-y-6">
+        <div className="rounded-3xl bg-[#161C20] border border-white/[0.08] shadow-xl shadow-black/25 p-5 sm:p-7 space-y-6">
           <div className="flex items-center gap-3.5">
             <img
               src={phrasePhoto.src}
@@ -277,7 +286,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
               loading="lazy"
               className="w-16 h-12 sm:w-20 sm:h-14 rounded-xl object-cover border border-white/10 shrink-0"
             />
-            <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9AA6AC]">
+            <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 text-sm text-[#9AA6AC]">
               <span>
                 {SCENARIOS.find((s) => s.id === currentPhrase.scenario)?.shortTitle}
               </span>
@@ -294,7 +303,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
             <p className="text-sm text-[#9AA6AC] leading-relaxed">
               {currentPhrase.ptTranslation}
             </p>
-            <p className="text-xs text-amber-300/90 pt-1">
+            <p className="text-sm text-amber-300/90 pt-1">
               Dica: {currentPhrase.focusSoundPt}
             </p>
           </div>
@@ -331,38 +340,37 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void toggleRecording()}
-              disabled={evaluating}
-              className={`w-full min-h-[56px] px-5 py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2.5 transition active:scale-[0.98] disabled:opacity-50 ${
-                recording
-                  ? "bg-rose-600 text-white hover:bg-rose-500"
-                  : "bg-amber-500 text-slate-950 hover:bg-amber-400"
-              }`}
-            >
-              {evaluating ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Analisando fala...</span>
-                </>
-              ) : recording ? (
-                <>
-                  <Square className="w-4 h-4 fill-current" />
-                  <span>Parar e comparar</span>
-                </>
-              ) : (
-                <>
-                  <Mic className="w-5 h-5" />
-                  <span>Repetir gravando</span>
-                </>
-              )}
-            </button>
+            {evaluating ? (
+              <BlockSkeleton lines={3} label="Comparando sua pronúncia palavra por palavra..." />
+            ) : (
+              <button
+                type="button"
+                onClick={() => void toggleRecording()}
+                disabled={evaluating}
+                className={`w-full min-h-[56px] px-5 py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2.5 transition active:scale-[0.97] disabled:opacity-50 shadow-lg ${
+                  recording
+                    ? "bg-rose-600 text-white hover:bg-rose-500 shadow-rose-900/30"
+                    : "bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-amber-900/20"
+                }`}
+              >
+                {recording ? (
+                  <>
+                    <Square className="w-4 h-4 fill-current" />
+                    <span>Parar e comparar</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-5 h-5" />
+                    <span>Repetir gravando</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Word-by-word comparison result */}
           {evaluation && (
-            <div className="rounded-2xl bg-[#11161A] border border-white/10 p-5 space-y-4">
+            <div className="rounded-2xl bg-[#11161A] border border-white/[0.08] p-5 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-bold text-[#F2EDE4]">
                   Comparação da sua pronúncia
@@ -378,7 +386,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
                   return (
                     <span
                       key={idx}
-                      className={`px-2 py-1 rounded-lg text-sm font-medium ${
+                      className={`px-2.5 py-1 rounded-lg text-sm font-medium ${
                         isOk
                           ? "bg-emerald-500/15 text-emerald-200 border border-emerald-500/25"
                           : "bg-rose-500/20 text-rose-200 border border-rose-400/40 underline decoration-rose-400"
@@ -391,7 +399,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
                 })}
               </div>
 
-              <div className="text-xs text-[#9AA6AC] space-y-1">
+              <div className="text-sm text-[#9AA6AC] space-y-1">
                 <p>
                   <strong className="text-[#F2EDE4]">O que foi ouvido:</strong>{" "}
                   {evaluation.transcribedText}
@@ -409,7 +417,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
               type="button"
               onClick={handleSave}
               disabled={!!savedIds[currentPhrase.id]}
-              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition active:scale-[0.97] ${
                 savedIds[currentPhrase.id]
                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                   : "bg-[#1F272D] text-[#F2EDE4] hover:bg-[#273138]"
@@ -426,7 +434,7 @@ export const ShadowingScreen: React.FC<ShadowingScreenProps> = ({
             <button
               type="button"
               onClick={handleNext}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] transition"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] transition"
             >
               <span>Próxima frase</span>
               <ChevronRight className="w-4 h-4" />

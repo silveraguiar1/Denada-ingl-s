@@ -50,7 +50,7 @@ export const CategoryScroller: React.FC<CategoryScrollerProps> = ({
               key={opt.id}
               type="button"
               onClick={() => onSelect(opt.id)}
-              className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 active:scale-[0.97] transition ${
                 active
                   ? "bg-amber-500 text-slate-950"
                   : "bg-[#161C20] border border-white/10 text-[#C7D0D4] hover:border-white/25"

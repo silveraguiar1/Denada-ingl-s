@@ -19,7 +19,7 @@ export const MicPermissionCard: React.FC<MicPermissionCardProps> = ({
         <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
           <Mic className="w-5 h-5" />
         </div>
-        <div className="text-xs sm:text-sm text-[#B7C2C7] leading-relaxed">
+        <div className="text-sm text-[#B7C2C7] leading-relaxed">
           <p className="font-semibold text-[#F2EDE4]">Uso do microfone</p>
           <p className="mt-1">
             Quando o Chrome pedir permissão, toque em <strong className="text-white">Permitir</strong>. Seu áudio é usado apenas para você conversar com o hóspede virtual e receber dicas de pronúncia.
@@ -42,7 +42,7 @@ export const MicPermissionCard: React.FC<MicPermissionCardProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 min-h-[44px] px-4 py-2 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-100 text-xs font-semibold hover:bg-rose-500/30 transition"
+            className="mt-3 min-h-[44px] px-4 py-2 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-100 text-sm font-semibold hover:bg-rose-500/30 active:scale-[0.97] transition"
           >
             Tentar novamente
           </button>

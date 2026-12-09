@@ -223,6 +223,7 @@ export interface FeedbackErrorItem {
   ptPrompt: string;
   explanationPt: string;
   errorCategory: string;
+  possibleAsrGlitch?: boolean;
 }
 
 export interface FeedbackUpgradeItem {
@@ -235,6 +236,7 @@ export interface ConversationFeedback {
   fluencyScore: number;
   clarityScore: number;
   warmthScore: number;
+  encouragementPt?: string;
   pousadaInfoAccurate?: boolean;
   pousadaAccuracyPt?: string;
   summaryPt: string;

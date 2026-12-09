@@ -20,7 +20,9 @@ import {
   VoiceClipRecorder,
 } from "../services/audio";
 import { AppState, ScenarioId } from "../types/app";
+import { triggerHaptic } from "../utils/haptics";
 import { MicPermissionCard } from "./MicPermissionCard";
+import { BlockSkeleton } from "./SkeletonCard";
 
 interface TourScreenProps {
   state: AppState;
@@ -113,6 +115,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
     setErrorMsg(null);
 
     if (!recording) {
+      triggerHaptic("tap");
       const rec = new VoiceClipRecorder();
       recorderRef.current = rec;
       try {
@@ -131,6 +134,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
       return;
     }
 
+    triggerHaptic("tap");
     if (timerRef.current) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
@@ -210,6 +214,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
       notesPt,
       source: "custom",
     });
+    triggerHaptic("success");
     setSavedKeys((prev) => ({ ...prev, [key]: true }));
   };
 
@@ -223,10 +228,10 @@ export const TourScreen: React.FC<TourScreenProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs text-amber-400 font-semibold">
+          <p className="text-sm text-amber-400 font-semibold">
             Tour da Pousada · Nível {state.level} de 5
           </p>
-          <h1 className="text-2xl font-bold text-[#F2EDE4] mt-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2EDE4] mt-1 tracking-tight">
             Apresente os Ambientes ao Hóspede
           </h1>
           <p className="text-sm text-[#B7C2C7] mt-1">
@@ -236,7 +241,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
       </div>
 
       {/* Tour Stop Selector Thumbnails */}
-      <div className="grid grid-cols-5 gap-2 sm:gap-3">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-3">
         {TOUR_STOPS.map((stop, idx) => {
           const active = idx === stopIndex;
           return (
@@ -244,10 +249,10 @@ export const TourScreen: React.FC<TourScreenProps> = ({
               key={stop.id}
               type="button"
               onClick={() => selectStop(idx)}
-              className={`rounded-xl overflow-hidden border transition text-left ${
+              className={`rounded-xl overflow-hidden border transition active:scale-[0.97] text-left ${
                 active
                   ? "border-amber-400 ring-2 ring-amber-400/40"
-                  : "border-white/10 opacity-70 hover:opacity-100"
+                  : "border-white/10 opacity-75 hover:opacity-100"
               }`}
             >
               <img
@@ -256,7 +261,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                 loading="lazy"
                 className="w-full h-14 sm:h-16 object-cover"
               />
-              <p className="px-1.5 py-1 text-[11px] font-semibold text-[#F2EDE4] truncate bg-[#161C20]">
+              <p className="px-2 py-1.5 text-sm font-semibold text-[#F2EDE4] truncate bg-[#161C20]">
                 {idx + 1}. {stop.titlePt.split(" ")[0]}
               </p>
             </button>
@@ -273,7 +278,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
       )}
 
       {/* Main Photo + Speaking Prompt Card */}
-      <div className="rounded-3xl bg-[#161C20] border border-white/10 overflow-hidden">
+      <div className="rounded-3xl bg-[#161C20] border border-white/[0.08] shadow-xl shadow-black/25 overflow-hidden">
         <div className="relative bg-[#0D1114]">
           <img
             src={currentStop.photo.src}
@@ -282,21 +287,21 @@ export const TourScreen: React.FC<TourScreenProps> = ({
             className="w-full max-h-[340px] object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0D1114]/90 via-transparent to-transparent" />
-          <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-amber-300">
+          <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 rounded-2xl bg-[#0D1114]/70 backdrop-blur-md border border-white/10 p-3 sm:p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-amber-300">
                 Parada {stopIndex + 1} de {TOUR_STOPS.length}
               </p>
-              <h2 className="text-lg sm:text-xl font-bold text-[#F2EDE4]">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[#F2EDE4] truncate">
                 {currentStop.titlePt}
               </h2>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 aria-label="Foto anterior"
                 onClick={() => selectStop((stopIndex - 1 + TOUR_STOPS.length) % TOUR_STOPS.length)}
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-black/60 backdrop-blur-sm border border-white/15 text-[#F2EDE4] flex items-center justify-center hover:bg-black/80"
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-black/50 border border-white/15 text-[#F2EDE4] flex items-center justify-center hover:bg-black/75 active:scale-[0.97]"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -304,7 +309,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                 type="button"
                 aria-label="Próxima foto"
                 onClick={() => selectStop((stopIndex + 1) % TOUR_STOPS.length)}
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-black/60 backdrop-blur-sm border border-white/15 text-[#F2EDE4] flex items-center justify-center hover:bg-black/80"
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-black/50 border border-white/15 text-[#F2EDE4] flex items-center justify-center hover:bg-black/75 active:scale-[0.97]"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -315,11 +320,11 @@ export const TourScreen: React.FC<TourScreenProps> = ({
         <div className="p-5 sm:p-6 space-y-5">
           <div className="space-y-2.5">
             <p className="text-sm text-[#E5E9EC] leading-relaxed">{currentStop.promptPt}</p>
-            <div className="rounded-2xl bg-[#11161A] border border-white/10 p-3.5 space-y-1.5">
-              <p className="text-[13px] font-semibold text-amber-400">
+            <div className="rounded-2xl bg-[#11161A] border border-white/[0.08] p-3.5 space-y-1.5">
+              <p className="text-sm font-semibold text-amber-400">
                 Pontos para mencionar (dados reais da pousada):
               </p>
-              <ul className="space-y-1 text-[13px] text-[#C7D0D4] list-disc list-inside">
+              <ul className="space-y-1 text-sm text-[#C7D0D4] list-disc list-inside">
                 {currentStop.focusPointsPt.map((pt, i) => (
                   <li key={i}>{pt}</li>
                 ))}
@@ -329,41 +334,40 @@ export const TourScreen: React.FC<TourScreenProps> = ({
 
           {/* Record CTA */}
           <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => void handleToggleRecord()}
-              disabled={evaluating}
-              className={`w-full min-h-[58px] px-6 py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-3 transition active:scale-[0.98] disabled:opacity-60 ${
-                recording
-                  ? "bg-rose-600 text-white hover:bg-rose-500"
-                  : "bg-amber-500 text-slate-950 hover:bg-amber-400"
-              }`}
-            >
-              {evaluating ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Analisando sua descrição...</span>
-                </>
-              ) : recording ? (
-                <>
-                  <Square className="w-5 h-5 fill-current" />
-                  <span>
-                    Parar e avaliar ({formatTimer(recordingSec)} · meta 30–60s)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Mic className="w-5 h-5" />
-                  <span>Apresentar ambiente falando (30–60s)</span>
-                </>
-              )}
-            </button>
+            {evaluating ? (
+              <BlockSkeleton lines={4} label="Analisando sua apresentação do ambiente..." />
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleToggleRecord()}
+                disabled={evaluating}
+                className={`w-full min-h-[58px] px-6 py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-3 transition active:scale-[0.97] disabled:opacity-60 shadow-lg ${
+                  recording
+                    ? "bg-rose-600 text-white hover:bg-rose-500 shadow-rose-900/30"
+                    : "bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-amber-900/20"
+                }`}
+              >
+                {recording ? (
+                  <>
+                    <Square className="w-5 h-5 fill-current" />
+                    <span>
+                      Parar e avaliar ({formatTimer(recordingSec)} · meta 30–60s)
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-5 h-5" />
+                    <span>Apresentar ambiente falando (30–60s)</span>
+                  </>
+                )}
+              </button>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setShowTyping((v) => !v)}
-                className="min-h-[44px] px-3 py-2 text-[13px] text-[#9AA6AC] hover:text-white flex items-center gap-1.5"
+                className="min-h-[44px] px-3 py-2 text-sm text-[#9AA6AC] hover:text-white active:scale-[0.97] flex items-center gap-1.5"
               >
                 <Keyboard className="w-4 h-4" />
                 <span>{showTyping ? "Ocultar teclado" : "Digitar descrição em vez de falar"}</span>
@@ -372,7 +376,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setShowModelFirst((v) => !v)}
-                className="min-h-[44px] px-3 py-2 text-[13px] text-[#9AA6AC] hover:text-white flex items-center gap-1.5"
+                className="min-h-[44px] px-3 py-2 text-sm text-[#9AA6AC] hover:text-white active:scale-[0.97] flex items-center gap-1.5"
               >
                 <Eye className="w-4 h-4" />
                 <span>{showModelFirst ? "Ocultar modelo" : "Ver descrição modelo"}</span>
@@ -403,8 +407,8 @@ export const TourScreen: React.FC<TourScreenProps> = ({
 
       {/* Model Description Card (shown on toggle or after evaluation) */}
       {(showModelFirst || evaluation) && (
-        <section className="rounded-3xl bg-[#161C20] border border-amber-500/35 p-5 sm:p-6 space-y-3">
-          <p className="text-xs font-bold text-amber-400">
+        <section className="rounded-3xl bg-[#161C20] border border-amber-500/35 shadow-lg shadow-black/20 p-5 sm:p-6 space-y-3">
+          <p className="text-sm font-bold text-amber-400">
             Descrição modelo · {currentStop.titlePt}
           </p>
           <p className="text-lg font-bold text-[#F2EDE4] leading-relaxed">
@@ -415,7 +419,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
               type="button"
               onClick={() => void handlePlay("tour-model-n", currentStop.modelDescription, 1)}
               disabled={playingKey !== null}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
             >
               {playingKey === "tour-model-n" ? (
                 <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -428,7 +432,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
               type="button"
               onClick={() => void handlePlay("tour-model-s", currentStop.modelDescription, 0.7)}
               disabled={playingKey !== null}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
             >
               {playingKey === "tour-model-s" ? (
                 <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -448,7 +452,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                 )
               }
               disabled={!!savedKeys[`model-${currentStop.id}`]}
-              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition active:scale-[0.97] ${
                 savedKeys[`model-${currentStop.id}`]
                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                   : "bg-amber-500 text-slate-950 hover:bg-amber-400"
@@ -470,14 +474,14 @@ export const TourScreen: React.FC<TourScreenProps> = ({
       {/* Gemini Feedback Section */}
       {evaluation && (
         <div className="space-y-5">
-          <section className="rounded-2xl bg-[#161C20] border border-white/10 p-5 space-y-3">
-            <p className="text-xs font-bold text-emerald-300">O que você apresentou</p>
+          <section className="rounded-2xl bg-[#161C20] border border-white/[0.08] shadow-lg shadow-black/20 p-5 space-y-3">
+            <p className="text-sm font-bold text-emerald-300">O que você apresentou</p>
             <p className="text-sm text-[#E5E9EC] bg-[#0D1114] border border-white/10 rounded-xl p-3.5 leading-relaxed">
               &ldquo;{evaluation.transcribedText}&rdquo;
             </p>
             <p className="text-sm text-[#C7D0D4] leading-relaxed">{evaluation.summaryPt}</p>
             {evaluation.factualAccuracyPt && (
-              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-[13px] text-amber-100 leading-relaxed">
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-sm text-amber-100 leading-relaxed">
                 <strong className="text-amber-300">Dados reais da pousada:</strong>{" "}
                 {evaluation.factualAccuracyPt}
               </div>
@@ -496,11 +500,11 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                 return (
                   <div
                     key={key}
-                    className="rounded-2xl bg-[#161C20] border border-white/10 p-4 space-y-2.5"
+                    className="rounded-2xl bg-[#161C20] border border-white/[0.08] p-4 space-y-2.5"
                   >
-                    <p className="text-[13px] text-rose-300/90 line-through">{corr.userSaid}</p>
+                    <p className="text-sm text-rose-300/90 line-through">{corr.userSaid}</p>
                     <p className="text-base font-bold text-emerald-300">{corr.corrected}</p>
-                    <p className="text-[13px] text-[#C7D0D4] leading-relaxed">
+                    <p className="text-sm text-[#C7D0D4] leading-relaxed">
                       {corr.explanationPt}
                     </p>
                     <div className="flex flex-wrap gap-2 pt-1">
@@ -508,7 +512,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                         type="button"
                         onClick={() => void handlePlay(`${key}-n`, corr.corrected, 1)}
                         disabled={playingKey !== null}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
                       >
                         <Volume2 className="w-4 h-4 text-amber-400" />
                         <span>Ouvir</span>
@@ -517,7 +521,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                         type="button"
                         onClick={() => void handlePlay(`${key}-s`, corr.corrected, 0.7)}
                         disabled={playingKey !== null}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
                       >
                         <span>🐢</span>
                         <span>Lento</span>
@@ -528,7 +532,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                           handleSavePhrase(key, corr.ptPrompt, corr.corrected, corr.explanationPt)
                         }
                         disabled={isSaved}
-                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+                        className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition active:scale-[0.97] ${
                           isSaved
                             ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                             : "bg-amber-500 text-slate-950 hover:bg-amber-400"
@@ -556,16 +560,16 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                 return (
                   <div
                     key={key}
-                    className="rounded-2xl bg-[#161C20] border border-white/10 p-4 space-y-2.5"
+                    className="rounded-2xl bg-[#161C20] border border-white/[0.08] p-4 space-y-2.5"
                   >
                     <p className="text-base font-bold text-[#F2EDE4]">{np.enSentence}</p>
-                    <p className="text-[13px] text-[#C7D0D4] leading-relaxed">{np.ptNote}</p>
+                    <p className="text-sm text-[#C7D0D4] leading-relaxed">{np.ptNote}</p>
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() => void handlePlay(`${key}-n`, np.enSentence, 1)}
                         disabled={playingKey !== null}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
                       >
                         <Volume2 className="w-4 h-4 text-amber-400" />
                         <span>Ouvir</span>
@@ -574,7 +578,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                         type="button"
                         onClick={() => void handlePlay(`${key}-s`, np.enSentence, 0.7)}
                         disabled={playingKey !== null}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-xs font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1F272D] text-sm font-semibold text-[#F2EDE4] flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
                       >
                         <span>🐢</span>
                         <span>Lento</span>
@@ -585,7 +589,7 @@ export const TourScreen: React.FC<TourScreenProps> = ({
                           handleSavePhrase(key, np.ptPrompt, np.enSentence, np.ptNote)
                         }
                         disabled={isSaved}
-                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+                        className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition active:scale-[0.97] ${
                           isSaved
                             ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                             : "bg-[#222B31] border border-white/15 text-[#F2EDE4] hover:bg-[#2B363E]"

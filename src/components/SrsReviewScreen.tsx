@@ -20,7 +20,9 @@ import {
 import { getTodaySrsQueue, previewNextIntervalDays } from "../services/storage";
 import { getPhotoForPhrase } from "../data/pousadaPhotos";
 import { AppState, SCENARIOS, ScenarioId, SrsCard, SrsRating } from "../types/app";
+import { triggerHaptic } from "../utils/haptics";
 import { MicPermissionCard } from "./MicPermissionCard";
+import { BlockSkeleton } from "./SkeletonCard";
 
 interface SrsReviewScreenProps {
   state: AppState;
@@ -110,6 +112,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     setErrorMsg(null);
 
     if (!recording) {
+      triggerHaptic("tap");
       const rec = new VoiceClipRecorder();
       recorderRef.current = rec;
       try {
@@ -122,6 +125,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       }
       return;
     }
+    triggerHaptic("tap");
 
     setRecording(false);
     setEvaluating(true);
@@ -198,6 +202,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       scenario: newScenario,
       source: "custom",
     });
+    triggerHaptic("success");
     setNewPt("");
     setNewEn("");
     setShowAddModal(false);
@@ -212,10 +217,10 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs text-amber-400 font-semibold">
+          <p className="text-sm text-amber-400 font-semibold">
             Repetição Espaçada (SRS) · até {state.dailyNewCardLimit} novos/dia
           </p>
-          <h1 className="text-2xl font-bold text-[#F2EDE4] mt-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2EDE4] mt-1 tracking-tight">
             Revisão de Frases Faladas
           </h1>
           <p className="text-sm text-[#9AA6AC] mt-1">
@@ -226,7 +231,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#161C20] border border-white/15 text-xs font-semibold text-[#F2EDE4] flex items-center justify-center gap-2 hover:bg-[#1E262C] transition shrink-0"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#161C20] border border-white/15 text-sm font-semibold text-[#F2EDE4] flex items-center justify-center gap-2 hover:bg-[#1E262C] active:scale-[0.97] transition shrink-0"
         >
           <Plus className="w-4 h-4 text-amber-400" />
           <span>Criar cartão</span>
@@ -234,7 +239,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       </div>
 
       {/* Queue Status + Daily New Limit Selector */}
-      <div className="rounded-2xl bg-[#161C20] border border-white/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px]">
+      <div className="rounded-2xl bg-[#161C20] border border-white/[0.08] shadow-lg shadow-black/20 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
         <div className="text-[#C7D0D4]">
           <span className="font-mono-num font-bold text-amber-400">{dueTodayCount}</span> devidos hoje
           <span className="mx-2 text-[#9AA6AC]">·</span>
@@ -310,7 +315,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
         currentCard && (() => {
           const cardPhoto = getPhotoForPhrase(currentCard.scenario, currentCard.enSentence);
           return (
-          <div className="rounded-3xl bg-[#161C20] border border-white/10 p-5 sm:p-7 space-y-6">
+          <div className="rounded-3xl bg-[#161C20] border border-white/[0.08] shadow-xl shadow-black/25 p-5 sm:p-7 space-y-6">
             {/* Card Metadata + Environment Thumbnail */}
             <div className="flex items-center gap-3.5">
               <img
@@ -319,7 +324,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                 loading="lazy"
                 className="w-16 h-12 sm:w-20 sm:h-14 rounded-xl object-cover border border-white/10 shrink-0"
               />
-              <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9AA6AC]">
+              <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 text-sm text-[#9AA6AC]">
                 <span>
                   {SCENARIOS.find((s) => s.id === currentCard.scenario)?.shortTitle}
                   {" · "}
@@ -335,8 +340,8 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
 
             {/* Front: Portuguese Situation */}
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-amber-400">Situação na recepção</p>
-              <p className="text-xl sm:text-2xl font-bold text-[#F2EDE4] leading-snug">
+              <p className="text-sm font-semibold text-amber-400">Situação na recepção</p>
+              <p className="font-display text-xl sm:text-2xl font-bold text-[#F2EDE4] leading-snug">
                 {currentCard.ptPrompt}
               </p>
             </div>
@@ -344,39 +349,38 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
             {/* Speak Response CTA */}
             {!revealed && (
               <div className="space-y-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => void handleSpeakAnswer()}
-                  disabled={evaluating}
-                  className={`w-full min-h-[58px] px-6 py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-3 transition active:scale-[0.98] disabled:opacity-60 ${
-                    recording
-                      ? "bg-rose-600 text-white hover:bg-rose-500"
-                      : "bg-amber-500 text-slate-950 hover:bg-amber-400"
-                  }`}
-                >
-                  {evaluating ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Avaliando sua resposta...</span>
-                    </>
-                  ) : recording ? (
-                    <>
-                      <Square className="w-5 h-5 fill-current" />
-                      <span>Parar e enviar resposta</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="w-5 h-5" />
-                      <span>Responder falando em inglês</span>
-                    </>
-                  )}
-                </button>
+                {evaluating ? (
+                  <BlockSkeleton lines={3} label="Avaliando sua resposta em inglês..." />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleSpeakAnswer()}
+                    disabled={evaluating}
+                    className={`w-full min-h-[58px] px-6 py-4 rounded-2xl font-bold text-base flex items-center justify-center gap-3 transition active:scale-[0.97] disabled:opacity-60 shadow-lg ${
+                      recording
+                        ? "bg-rose-600 text-white hover:bg-rose-500 shadow-rose-900/30"
+                        : "bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-amber-900/20"
+                    }`}
+                  >
+                    {recording ? (
+                      <>
+                        <Square className="w-5 h-5 fill-current" />
+                        <span>Parar e enviar resposta</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-5 h-5" />
+                        <span>Responder falando em inglês</span>
+                      </>
+                    )}
+                  </button>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setShowTyping((v) => !v)}
-                    className="min-h-[44px] px-3 py-2 text-xs text-[#9AA6AC] hover:text-white flex items-center gap-1.5"
+                    className="min-h-[44px] px-3 py-2 text-sm text-[#9AA6AC] hover:text-white active:scale-[0.97] flex items-center gap-1.5"
                   >
                     <Keyboard className="w-4 h-4" />
                     <span>{showTyping ? "Ocultar teclado" : "Não posso falar agora (digitar)"}</span>
@@ -385,7 +389,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setRevealed(true)}
-                    className="min-h-[44px] px-3 py-2 text-xs text-[#9AA6AC] hover:text-white flex items-center gap-1.5"
+                    className="min-h-[44px] px-3 py-2 text-sm text-[#9AA6AC] hover:text-white active:scale-[0.97] flex items-center gap-1.5"
                   >
                     <Eye className="w-4 h-4" />
                     <span>Ver resposta modelo</span>
@@ -424,7 +428,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                         : "bg-amber-500/10 border-amber-500/30"
                     }`}
                   >
-                    <div className="flex items-center justify-between text-xs font-bold">
+                    <div className="flex items-center justify-between text-sm font-bold">
                       <span
                         className={
                           evaluation.meaningCorrect ? "text-emerald-300" : "text-amber-300"
@@ -438,23 +442,23 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                         Naturalidade: {evaluation.naturalnessScore}/5
                       </span>
                     </div>
-                    <p className="text-xs text-[#9AA6AC]">
+                    <p className="text-sm text-[#9AA6AC]">
                       Você disse: <strong className="text-[#F2EDE4]">{evaluation.transcribedText}</strong>
                     </p>
                     <p className="text-sm text-[#E5E9EC] leading-relaxed">{evaluation.feedbackPt}</p>
                   </div>
                 )}
 
-                <div className="rounded-2xl bg-[#11161A] border border-white/10 p-4 space-y-3">
+                <div className="rounded-2xl bg-[#11161A] border border-white/[0.08] p-4 space-y-3">
                   <div>
-                    <p className="text-xs text-[#9AA6AC]">Resposta modelo</p>
+                    <p className="text-sm text-[#9AA6AC]">Resposta modelo</p>
                     <p className="text-lg sm:text-xl font-bold text-[#F2EDE4] mt-1">
                       {currentCard.enSentence}
                     </p>
                   </div>
 
                   {currentCard.notesPt && (
-                    <p className="text-[13px] text-[#B7C2C7] leading-relaxed">
+                    <p className="text-sm text-[#B7C2C7] leading-relaxed">
                       {currentCard.notesPt}
                     </p>
                   )}
@@ -464,7 +468,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                       type="button"
                       onClick={() => void handlePlayModel("normal")}
                       disabled={loadingAudioMode !== null}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-amber-500/25 disabled:opacity-50"
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-sm font-semibold flex items-center gap-1.5 hover:bg-amber-500/25 active:scale-[0.97] disabled:opacity-50"
                     >
                       {loadingAudioMode === "normal" ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -478,7 +482,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                       type="button"
                       onClick={() => void handlePlayModel("slow")}
                       disabled={loadingAudioMode !== null}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-[#F2EDE4] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#273138] disabled:opacity-50"
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1F272D] border border-white/10 text-[#F2EDE4] text-sm font-semibold flex items-center gap-1.5 hover:bg-[#273138] active:scale-[0.97] disabled:opacity-50"
                     >
                       {loadingAudioMode === "slow" ? (
                         <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
@@ -492,7 +496,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
 
                 {/* SM-2 Rating Buttons */}
                 <div className="space-y-2">
-                  <p className="text-xs text-[#9AA6AC]">Como foi lembrar dessa frase?</p>
+                  <p className="text-sm text-[#9AA6AC]">Como foi lembrar dessa frase?</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {(
                       [
@@ -509,12 +513,12 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                           key={btn.id}
                           type="button"
                           onClick={() => handleRate(btn.id)}
-                          className={`min-h-[56px] rounded-xl border p-3 flex flex-col items-center justify-center transition active:scale-[0.98] ${
+                          className={`min-h-[58px] rounded-xl border p-3 flex flex-col items-center justify-center transition active:scale-[0.97] ${
                             btn.tone
                           } ${isRecommended ? "ring-2 ring-amber-400" : ""}`}
                         >
-                          <span className="text-sm font-bold">{btn.label}</span>
-                          <span className="text-[11px] opacity-85 font-mono-num mt-0.5">
+                          <span className="text-base font-bold">{btn.label}</span>
+                          <span className="text-sm opacity-85 font-mono-num mt-0.5">
                             {formatIntervalLabel(nextDays)}
                           </span>
                         </button>
@@ -549,7 +553,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-[#9AA6AC] mb-1">Cenário</label>
+                <label className="block text-sm text-[#9AA6AC] mb-1">Cenário</label>
                 <select
                   value={newScenario}
                   onChange={(e) => setNewScenario(e.target.value as ScenarioId)}
@@ -563,7 +567,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-[#9AA6AC] mb-1">Situação em português</label>
+                <label className="block text-sm text-[#9AA6AC] mb-1">Situação em português</label>
                 <input
                   type="text"
                   required
@@ -574,7 +578,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-[#9AA6AC] mb-1">Frase em inglês</label>
+                <label className="block text-sm text-[#9AA6AC] mb-1">Frase em inglês</label>
                 <input
                   type="text"
                   required
@@ -588,7 +592,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
 
             <button
               type="submit"
-              className="w-full min-h-[48px] rounded-xl bg-amber-500 text-slate-950 font-bold text-sm hover:bg-amber-400 transition"
+              className="w-full min-h-[48px] rounded-xl bg-amber-500 text-slate-950 font-bold text-sm hover:bg-amber-400 active:scale-[0.97] transition"
             >
               Salvar no baralho SRS
             </button>

@@ -19,8 +19,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
       <button
         type="button"
         onClick={() => void install()}
-        className={`flex items-center justify-center gap-2 rounded-xl bg-amber-500 text-slate-950 font-semibold whitespace-nowrap shrink-0 transition hover:bg-amber-400 active:scale-[0.98] min-h-[44px] ${
-          compact ? "px-3 py-2 text-xs" : "w-full px-4 py-3 text-sm"
+        className={`flex items-center justify-center gap-2 rounded-xl bg-amber-500 text-slate-950 font-semibold whitespace-nowrap shrink-0 transition hover:bg-amber-400 active:scale-[0.97] min-h-[44px] ${
+          compact ? "px-3.5 py-2 text-sm" : "w-full px-4 py-3 text-sm"
         }`}
       >
         <Download className="w-4 h-4 shrink-0" />
@@ -35,8 +35,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
         <button
           type="button"
           onClick={() => setShowGuide(true)}
-          className={`flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#192024] text-[#F2EDE4] font-medium whitespace-nowrap shrink-0 transition hover:bg-[#222B30] min-h-[44px] ${
-            compact ? "px-3 py-2 text-xs" : "w-full px-4 py-3 text-sm"
+          className={`flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#192024] text-[#F2EDE4] font-medium whitespace-nowrap shrink-0 transition hover:bg-[#222B30] active:scale-[0.97] min-h-[44px] ${
+            compact ? "px-3.5 py-2 text-sm" : "w-full px-4 py-3 text-sm"
           }`}
         >
           <Smartphone className="w-4 h-4 text-amber-400 shrink-0" />

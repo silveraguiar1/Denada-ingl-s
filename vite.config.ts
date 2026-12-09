@@ -16,7 +16,7 @@ export default defineConfig(() => {
         manifest: {
           id: '/',
           name: 'Denada English',
-          short_name: 'Denada',
+          short_name: 'Denada English',
           description:
             'Treinador de inglês falado por voz para recepcionistas da Pousada Denada atenderem hóspedes estrangeiros com confiança.',
           theme_color: '#0D1114',

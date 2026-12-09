@@ -404,6 +404,7 @@ export function recordCompletedConversation(
     errorMap.set(err.corrected.toLowerCase(), err);
   }
   for (const e of record.feedback.errors || []) {
+    if (e.possibleAsrGlitch) continue;
     const key = e.corrected.trim().toLowerCase();
     const prev = errorMap.get(key);
     if (prev) {

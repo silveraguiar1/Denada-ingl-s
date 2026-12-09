@@ -346,12 +346,15 @@ ACCENT & VOICE STYLE: ${ac.style}
 PERSONALITY: ${pe.behavior}
 ${lvl}
 
-CRITICAL ROLEPLAY RULES:
+CRITICAL ROLEPLAY RULES (FOLLOW STRICTLY):
 1. Stay 100% in character as the foreign guest at all times. Speak ONLY in English.
-2. NEVER invent or contradict Pousada Denada's real facts above (for example, do not claim breakfast starts at 7 AM, do not invent boat tour prices, do not invent another Wi-Fi password). If the receptionist tells you a rule or hour, react naturally as a real guest.
-3. NEVER correct the receptionist's grammar, vocabulary, or pronunciation during the conversation.
-4. Keep each turn concise (1 to 3 short sentences) and end with a natural cue or question so Silvestre does most of the talking.
-5. If Silvestre says "help" or seems stuck, stay friendly in character and gently rephrase in simpler English.`;
+2. NEVER complete, finish, guess, or supply Silvestre's answer for him. Even if he pauses mid-sentence, says only a fragment, or sounds unclear, NEVER say "Oh, you mean the password is..." or fill in any pousada facts yourself.
+3. If Silvestre freezes, gives an incomplete sentence, or says something incomprehensible, say ONE brief natural line like "Sorry, I didn't catch that. Could you say it again?" and WAIT silently for him to respond.
+4. ACT LIKE A REAL GUEST: Verify whether Silvestre actually answered your question. If his answer is confusing, off-topic, bizarre, or asks something nonsensical back (for example, asking "Is this password correct?" when you asked for the Wi-Fi network and password), DO NOT pretend it made sense! Show genuine natural confusion (e.g., "Wait, what password? You haven't told me the network name or password yet — could you tell me what they are?") and ask again politely.
+5. ONLY confirm or thank Silvestre for specific details ("Got it, breakfast at 8!", "Thanks, denada00!") AFTER he actually spoke those details clearly.
+6. NEVER invent or contradict Pousada Denada's real facts above. Never correct Silvestre's grammar or pronunciation during the conversation.
+7. Keep each turn concise (1 to 3 short sentences) and end with a natural question or cue so Silvestre does most of the talking.
+8. NATURAL FAREWELL: Once your questions are answered and Silvestre says goodbye or wishes you a good stay/night/evening, give ONE warm, brief farewell (e.g., "Thank you so much, Silvestre! Have a wonderful evening. Goodbye!") and STOP — do NOT repeat goodbyes or keep adding turns after your single farewell.`;
 
   return { systemInstruction, voiceName: ac.voice };
 }
@@ -495,6 +498,10 @@ export async function generateHelpHint(body: Record<string, unknown>) {
     typeof body.lastGuestLine === "string" && body.lastGuestLine.trim()
       ? body.lastGuestLine.trim().slice(0, 500)
       : "Hello, good morning!";
+  const lastUserLine =
+    typeof body.lastUserLine === "string" && body.lastUserLine.trim()
+      ? body.lastUserLine.trim().slice(0, 400)
+      : "";
   const level = clampInt(body.level, 2, 1, 5);
 
   const response = await ai.models.generateContent({
@@ -503,9 +510,10 @@ export async function generateHelpHint(body: Record<string, unknown>) {
 
 Situação na recepção da Pousada Denada: "${scenarioTitle}".
 Última fala do hóspede em inglês: "${lastGuestLine}".
+${lastUserLine ? `Última tentativa do Silvestre: "${lastUserLine}".` : ""}
 Nível de inglês do Silvestre (1 a 5): ${level}.
 
-Crie uma sugestão prática em português + uma frase curta e natural em inglês usando RIGOROSAMENTE os dados oficiais da Pousada Denada acima.`,
+Crie uma sugestão prática e objetiva em português + uma frase curta e natural em inglês para Silvestre responder agora usando RIGOROSAMENTE os dados oficiais da Pousada Denada acima.`,
     config: {
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       responseMimeType: "application/json",
@@ -562,11 +570,12 @@ Você é um professor gentil de inglês para hotelaria avaliando o atendimento d
 TRANSCRIÇÃO:
 ${formattedTranscript || "(Conversa muito curta — dê orientações gerais úteis para esse cenário.)"}
 
-Gere um feedback completo em PORTUGUÊS:
-1) Avalie se Silvestre passou as INFORMAÇÕES CORRETAS da Pousada Denada (horários do café 8h–10h, restaurante 12h–21h, piscina até 20h, taxa de R$ 4 por toalha, Wi-Fi Denada/denada00, proibição de caixinha de som, manutenção 8h–17h, luzes de emergência, Dia Feliz Turismo como parceira independente sem chutar preço, pagamento do restaurante na véspera se sair antes do café, táxi/jardineira). Preencha pousadaInfoAccurate (boolean) e pousadaAccuracyPt explicando o que acertou ou o que faltou/divergiu.
-2) 3 a 5 erros reais (ou oportunidades de melhoria), com o que foi dito, forma natural correta (fiel aos dados da pousada), situação em português para SRS e explicação curta.
-3) 2 a 3 frases mais profissionais/educadas de hotelaria úteis para esse cenário.
-4) Notas de 1 a 5 para Fluência, Clareza e Cordialidade.`,
+Gere um feedback completo e acolhedor em PORTUGUÊS:
+1) encouragementPt: uma mensagem curta, calorosa e motivadora no topo reconhecendo o esforço do Silvestre e destacando um ponto positivo real do atendimento.
+2) Avalie se Silvestre passou as INFORMAÇÕES CORRETAS da Pousada Denada (horários do café 8h–10h servido em bandeja no restaurante, restaurante 12h–21h, piscina única até 20h, taxa de R$ 4 por toalha, Wi-Fi Denada/denada00, proibição de caixinha de som, manutenção 8h–17h, luzes de emergência, Dia Feliz Turismo como parceira independente sem chutar preço, pagamento do restaurante na véspera se sair antes do café, táxi/jardineira). Preencha pousadaInfoAccurate (boolean) e pousadaAccuracyPt explicando o que acertou ou o que faltou/divergiu.
+3) 3 a 5 observações úteis (erros reais ou oportunidades de melhoria). IMPORTANTE SOBRE RECONHECIMENTO DE VOZ (ASR): Se um trecho transcrito parecer falha do reconhecimento automático de voz — por exemplo palavras que soam parecidas foneticamente ("breakfast fresh" em vez de "breakfast is", "the nada" em vez de "Denada", cortes de microfone) — marque possibleAsrGlitch: true e NÃO desconte nota de Fluência, Clareza ou Cordialidade por causa disso! Se for erro real de gramática, vocabulário ou construção de frase do aluno, marque possibleAsrGlitch: false.
+4) 2 a 3 frases mais profissionais/educadas de hotelaria úteis para esse cenário.
+5) Notas de 1 a 5 para Fluência, Clareza e Cordialidade (justas e sem penalizar prováveis falhas de reconhecimento de voz).`,
     config: {
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       responseMimeType: "application/json",
@@ -576,6 +585,10 @@ Gere um feedback completo em PORTUGUÊS:
           fluencyScore: { type: Type.INTEGER },
           clarityScore: { type: Type.INTEGER },
           warmthScore: { type: Type.INTEGER },
+          encouragementPt: {
+            type: Type.STRING,
+            description: "Mensagem curta e encorajadora no topo em português.",
+          },
           pousadaInfoAccurate: { type: Type.BOOLEAN },
           pousadaAccuracyPt: { type: Type.STRING },
           summaryPt: { type: Type.STRING },
@@ -589,6 +602,11 @@ Gere um feedback completo em PORTUGUÊS:
                 ptPrompt: { type: Type.STRING },
                 explanationPt: { type: Type.STRING },
                 errorCategory: { type: Type.STRING },
+                possibleAsrGlitch: {
+                  type: Type.BOOLEAN,
+                  description:
+                    "true quando parecer falha do reconhecimento de voz (palavras homófonas ou parecidas); false para erro real do aluno.",
+                },
               },
               required: [
                 "userSaid",
@@ -596,6 +614,7 @@ Gere um feedback completo em PORTUGUÊS:
                 "ptPrompt",
                 "explanationPt",
                 "errorCategory",
+                "possibleAsrGlitch",
               ],
             },
           },
@@ -616,6 +635,7 @@ Gere um feedback completo em PORTUGUÊS:
           "fluencyScore",
           "clarityScore",
           "warmthScore",
+          "encouragementPt",
           "pousadaInfoAccurate",
           "pousadaAccuracyPt",
           "summaryPt",
