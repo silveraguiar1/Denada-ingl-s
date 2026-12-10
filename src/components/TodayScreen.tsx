@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Mic,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import { AppState, TabId, VOICE_SCENARIOS } from "../types/app";
 import { triggerHaptic } from "../utils/haptics";
@@ -35,6 +36,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ state, dueCount, onNav
   const srsDone = state.daily.srsSeconds >= 150 || state.daily.srsReviewedCount >= 5;
   const shadowingDone = state.daily.shadowingSeconds >= 180 || state.daily.shadowingCount >= 3;
   const voiceDone = state.daily.voiceSeconds >= 300 || state.daily.voiceCallsCount >= 1;
+  const wordsDone = state.vocab.xpToday >= state.vocab.dailyXpGoal || state.vocab.lessonsCompletedToday >= 1;
 
   const totalTodaySec =
     state.daily.srsSeconds + state.daily.shadowingSeconds + state.daily.voiceSeconds;
@@ -185,14 +187,14 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ state, dueCount, onNav
         </div>
       </div>
 
-      {/* 3-Step Guided Daily Routine */}
+      {/* 4-Step Guided Daily Routine */}
       <section className="space-y-3.5">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-lg sm:text-xl font-bold text-[#F2EDE4]">Sessão guiada de hoje</h2>
-          <span className="text-sm text-[#9AA6AC]">3 etapas · método científico</span>
+          <span className="text-sm text-[#9AA6AC]">4 etapas · método científico</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Step 1: SRS */}
           <button
             type="button"
@@ -297,6 +299,43 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ state, dueCount, onNav
                 {formatGoalTime(state.daily.voiceSeconds, 8)}
               </span>
               <span>Atender hóspede →</span>
+            </div>
+          </button>
+
+          {/* Step 4: Words (Duolingo-style vocabulary) */}
+          <button
+            type="button"
+            onClick={() => handleGo("words")}
+            className="text-left rounded-2xl bg-[#161C20] border border-white/[0.08] p-5 hover:border-amber-500/40 hover:bg-[#1B2227] active:scale-[0.98] transition flex flex-col justify-between gap-4 min-h-[176px] shadow-[0_10px_30px_-16px_rgba(0,0,0,0.65)]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                <Zap className="w-5 h-5" />
+              </div>
+              {wordsDone ? (
+                <span className="flex items-center gap-1 text-sm font-semibold text-emerald-400">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Feito
+                </span>
+              ) : (
+                <span className="text-sm font-mono-num text-[#9AA6AC]">5 min</span>
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-[#F2EDE4]">
+                Lição de palavras (5 min)
+              </h3>
+              <p className="text-sm text-[#B7C2C7] mt-1.5 leading-relaxed">
+                Treine vocabulário da pousada e de Barra Grande com áudio e blocos de frases.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between text-sm text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <span className="font-mono-num text-[#9AA6AC]">
+                {state.vocab.xpToday}/{state.vocab.dailyXpGoal} XP
+              </span>
+              <span>Abrir Palavras →</span>
             </div>
           </button>
         </div>

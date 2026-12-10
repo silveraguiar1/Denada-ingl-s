@@ -19,20 +19,46 @@ import { SrsReviewScreen } from "./components/SrsReviewScreen";
 import { TodayScreen } from "./components/TodayScreen";
 import { TourScreen } from "./components/TourScreen";
 import { VoiceScreen } from "./components/VoiceScreen";
+import { WordsScreen } from "./components/WordsScreen";
 import {
   addCardToSrs,
   countTodaySrsCards,
   createInitialState,
   loadAppState,
   recordCompletedConversation,
+  recordVocabLessonCompletion,
   saveAppState,
   scheduleSrsCard,
   touchDailyActivity,
+  updateVocabDailyGoal,
 } from "./services/storage";
-import { AppState, ConversationRecord, ScenarioId, SrsRating, TabId } from "./types/app";
+import {
+  AppState,
+  ConversationRecord,
+  DailyXpGoal,
+  ScenarioId,
+  SrsRating,
+  TabId,
+} from "./types/app";
 import { triggerHaptic } from "./utils/haptics";
 
 const ONBOARDING_STORAGE_KEY = "denada_onboarding_done_v1";
+
+const BookStarIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+    <path d="M12.5 6.8l.9 1.85 2.05.3-1.48 1.44.35 2.03-1.82-.96-1.82.96.35-2.03L9.55 8.95l2.05-.3.9-1.85z" />
+  </svg>
+);
 
 const NAV_ITEMS: Array<{
   id: TabId;
@@ -44,6 +70,7 @@ const NAV_ITEMS: Array<{
   { id: "shadowing", label: "Shadowing", icon: Headphones },
   { id: "srs", label: "Revisão", icon: Sparkles },
   { id: "phrases", label: "Frases", icon: BookOpen },
+  { id: "words", label: "Palavras", icon: BookStarIcon },
 ];
 
 export default function App() {
@@ -155,6 +182,35 @@ export default function App() {
       triggerHaptic("tap");
       setActiveTab(nextTab);
     }
+  };
+
+  const handleCompleteVocabLesson = (payload: {
+    lessonId: string;
+    unitId: string;
+    unitTotalLessons: number;
+    xpEarned: number;
+    elapsedSeconds: number;
+    results: Array<{
+      wordId: string;
+      en: string;
+      pt: string;
+      exampleEn: string;
+      examplePt: string;
+      scenario: ScenarioId;
+      correct: boolean;
+    }>;
+  }): { addedToSrsCount: number } => {
+    let addedToSrsCount = 0;
+    updateState((prev) => {
+      const res = recordVocabLessonCompletion(prev, payload);
+      addedToSrsCount = res.addedToSrsCount;
+      return res.nextState;
+    });
+    return { addedToSrsCount };
+  };
+
+  const handleUpdateDailyXpGoal = (goal: DailyXpGoal) => {
+    updateState((prev) => updateVocabDailyGoal(prev, goal));
   };
 
   if (!state || !splashTimerDone) {
@@ -286,6 +342,14 @@ export default function App() {
           {activeTab === "phrases" && (
             <QuickPhrasesScreen state={state} onSaveToSrs={handleSaveToSrs} />
           )}
+          {activeTab === "words" && (
+            <WordsScreen
+              state={state}
+              onCompleteLesson={handleCompleteVocabLesson}
+              onUpdateDailyGoal={handleUpdateDailyXpGoal}
+              onGoToSrs={() => handleTabSwitch("srs")}
+            />
+          )}
           {activeTab === "tour" && (
             <TourScreen
               state={state}
@@ -311,7 +375,7 @@ export default function App() {
         aria-label="Menu inferior"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D1114]/95 backdrop-blur-md border-t border-white/10 pb-safe shadow-[0_-10px_30px_-10px_rgba(0,0,0,0.75)]"
       >
-        <div className="grid grid-cols-[1fr_0.9fr_1.35fr_1fr_1fr] items-center h-[64px] px-1">
+        <div className="flex items-center overflow-x-auto no-scrollbar h-[64px] px-1.5 gap-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -320,7 +384,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleTabSwitch(item.id)}
-                className={`relative min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-xl active:scale-95 transition ${
+                className={`relative flex-1 min-w-[68px] shrink-0 min-h-[52px] px-1.5 flex flex-col items-center justify-center gap-0.5 rounded-xl active:scale-95 transition ${
                   active ? "text-amber-400" : "text-[#9AA6AC] hover:text-[#F2EDE4]"
                 }`}
               >

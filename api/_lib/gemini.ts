@@ -201,6 +201,21 @@ export const SCENARIO_PROMPTS: Record<string, { title: string; context: string }
     context:
       "Tomorrow is your last day and your flight forces you to leave the pousada very early at 6:00 AM (before breakfast). You had dinner at the pousada restaurant tonight. Talk to Silvestre to confirm your departure time, ask when to pay your restaurant bill, and ask how to get to the pier/bus with your bags (taxi or jardineira).",
   },
+  family_kids: {
+    title: "Família com crianças pede sugestões",
+    context:
+      "You are traveling as a family with two young kids (ages 5 and 8) and staying at Pousada Denada for 1 week. Ask Silvestre what activities and beaches are best and safest for young kids around Barra Grande. Listen to his tips (calm beach by the pier, Camamu Bay speedboat tour via Dia Feliz Turismo rather than schooner, Taipu de Fora at low tide with mask/snorkel, Algodões, swallow flight at the pier, quad bike safety rule with child between adults wearing safety gear, sunscreen/repellent/cash/Pix).",
+  },
+  pre_arrival: {
+    title: "Mensagem antes da chegada",
+    context:
+      "You are about to travel from Ilhéus to Barra Grande tomorrow and haven't arrived at Pousada Denada yet. Ask Silvestre how to get to the pousada, how long the trip takes, and how the boat across the bay works. Make sure he explains the ~3-hour drive to Camamu, hourly speedboats to Barra Grande pier, and warns you clearly that the LAST speedboat leaves at 5:00 PM (17h).",
+  },
+  natural_pools_tide: {
+    title: "Piscinas naturais e maré",
+    context:
+      "You want to go right now to the natural pools in Taipu de Fora! Ask Silvestre how to get there and if you can go immediately. Expect him to explain that Taipu de Fora natural pools only appear at LOW TIDE, check/mention the tide table, explain it's currently high tide, tell you how to get there by jardineira (~20 min, 7 km) when the tide is low, suggest bringing mask/snorkel, and offer a good alternative right now (such as the calm beach next to the pier or Ponta do Mutá sunset later).",
+  },
   welcome_rules: {
     title: "Boas-vindas e regras da pousada",
     context:
@@ -215,6 +230,11 @@ export const SCENARIO_PROMPTS: Record<string, { title: string; context: string }
     title: "Passeios em Barra Grande",
     context:
       "You are interested in boat tours around Barra Grande and want recommendations and WhatsApp contact details.",
+  },
+  tours_barra_grande: {
+    title: "Passeios e praias em Barra Grande",
+    context:
+      "You want local advice about tours and beaches in Barra Grande (Taipu de Fora natural pools and tide, Camamu Bay speedboat with Dia Feliz Turismo, Algodões Beach, Ponta do Mutá sunset, swallows at the pier, and what to bring).",
   },
   checkin: {
     title: "Check-in, reserva e documentos",

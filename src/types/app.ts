@@ -1,9 +1,18 @@
-export type TabId = "today" | "voice" | "shadowing" | "srs" | "phrases" | "tour" | "progress";
+export type TabId =
+  | "today"
+  | "voice"
+  | "shadowing"
+  | "srs"
+  | "phrases"
+  | "words"
+  | "tour"
+  | "progress";
 
 export type ScenarioId =
   | "welcome_rules"
   | "maintenance"
   | "tours"
+  | "tours_barra_grande"
   | "checkin"
   | "breakfast"
   | "room_issues"
@@ -22,7 +31,10 @@ export type VoiceScenarioId =
   | "cold_shower_night"
   | "power_outage"
   | "boat_tour"
-  | "checkout_eve";
+  | "checkout_eve"
+  | "family_kids"
+  | "pre_arrival"
+  | "natural_pools_tide";
 
 export type AccentId = "american" | "british" | "australian" | "european";
 export type PersonalityId = "polite" | "rushed" | "confused" | "demanding";
@@ -95,6 +107,12 @@ export const SCENARIOS: ScenarioMeta[] = [
     title: "Passeios",
     shortTitle: "Passeios",
     description: "Indicar Dia Feliz Turismo, explicar parceria independente e enviar WhatsApp.",
+  },
+  {
+    id: "tours_barra_grande",
+    title: "Passeios em Barra Grande",
+    shortTitle: "Passeios em Barra Grande",
+    description: "Chegada por Camamu, lanchas, Taipu de Fora (maré baixa), Algodões, Baía de Camamu e Ponta do Mutá.",
   },
   {
     id: "checkout",
@@ -202,6 +220,27 @@ export const VOICE_SCENARIOS: VoiceScenarioMeta[] = [
     description: "Hóspede sai às 6h para voo; oriente pagar restaurante na véspera e ofereça táxi/jardineira.",
     isDenadaFeatured: true,
   },
+  {
+    id: "family_kids",
+    title: "Família com crianças pede sugestões",
+    shortTitle: "Família com crianças",
+    description: "Pais com filhos de 5 e 8 anos perguntam o que fazer durante uma semana em Barra Grande.",
+    isDenadaFeatured: true,
+  },
+  {
+    id: "pre_arrival",
+    title: "Mensagem antes da chegada",
+    shortTitle: "Antes da chegada",
+    description: "Hóspede vem de Ilhéus; oriente o trajeto via Camamu e avise que a última lancha sai às 17h.",
+    isDenadaFeatured: true,
+  },
+  {
+    id: "natural_pools_tide",
+    title: "Piscinas naturais e maré",
+    shortTitle: "Piscinas e maré",
+    description: "Hóspede quer ir para Taipu de Fora agora, mas está maré alta — consulte a tábua e sugira alternativa.",
+    isDenadaFeatured: true,
+  },
   ...SCENARIOS.map((s) => ({ ...s, isDenadaFeatured: false })),
 ];
 
@@ -234,7 +273,7 @@ export interface SrsCard {
   nextReviewAt: number;
   lastReviewedAt?: number;
   createdAt: number;
-  source: "seed" | "voice_feedback" | "how_do_i_say" | "custom";
+  source: "seed" | "voice_feedback" | "how_do_i_say" | "custom" | "vocab";
 }
 
 export interface ShadowingPhrase {
@@ -312,6 +351,26 @@ export interface DailyProgress {
   voiceCallsCount: number;
 }
 
+export type DailyXpGoal = 20 | 50 | 100;
+
+export interface VocabWordStat {
+  wordId: string;
+  correctCount: number;
+  wrongCount: number;
+  lastPracticedAt: number;
+}
+
+export interface VocabProgressState {
+  dailyXpGoal: DailyXpGoal;
+  xpToday: number;
+  xpDateKey: string;
+  totalXp: number;
+  completedLessonIds: string[];
+  unitCrowns: Record<string, number>;
+  wordStats: Record<string, VocabWordStat>;
+  lessonsCompletedToday: number;
+}
+
 export interface AppState {
   version: number;
   level: number; // 1 to 5
@@ -324,4 +383,5 @@ export interface AppState {
   conversations: ConversationRecord[];
   frequentErrors: FrequentErrorRecord[];
   practicedScenarios: VoiceScenarioId[];
+  vocab: VocabProgressState;
 }

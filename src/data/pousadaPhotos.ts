@@ -200,6 +200,7 @@ export function getPhotoForPhrase(scenario: ScenarioId, enSentence = ""): Pousad
     case "complaint":
       return POUSADA_PHOTOS.piscinaJardim;
     case "tours":
+    case "tours_barra_grande":
       return POUSADA_PHOTOS.piscinaPraia;
     case "recommendations":
       return POUSADA_PHOTOS.praiaNoite;
@@ -220,6 +221,8 @@ export function getPhotoForVoiceScenario(scenario: VoiceScenarioId): PousadaPhot
     case "portable_speaker":
     case "boat_tour":
     case "tours":
+    case "tours_barra_grande":
+    case "family_kids":
       return POUSADA_PHOTOS.piscinaPraia;
     case "pool_towels_drinks":
     case "welcome_rules":
@@ -231,12 +234,14 @@ export function getPhotoForVoiceScenario(scenario: VoiceScenarioId): PousadaPhot
     case "room_issues":
     case "maintenance":
     case "phone_quote":
+    case "pre_arrival":
       return POUSADA_PHOTOS.quartoBangalo;
     case "checkout_eve":
       return POUSADA_PHOTOS.cafeBandeja;
     case "breakfast":
       return POUSADA_PHOTOS.cafeMesa;
     case "recommendations":
+    case "natural_pools_tide":
       return POUSADA_PHOTOS.praiaNoite;
     case "payments":
       return POUSADA_PHOTOS.restaurante;

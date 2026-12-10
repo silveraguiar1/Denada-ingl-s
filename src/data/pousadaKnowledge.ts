@@ -18,6 +18,20 @@ export const POUSADA_KNOWLEDGE_PROMPT = `POUSADA DENADA — DADOS OFICIAIS (FONT
 - Transporte e malas na saída: ajudamos com as malas e chamamos jardineira (caminhonete aberta de transporte local) ou táxi.
 - Passeio de lancha em Barra Grande: indicamos a parceira Dia Feliz Turismo (empresa independente responsável pela operação e segurança), WhatsApp +55 73 8171-3279 (wa.me/557381713279). Preços e horários exatos são informados diretamente pela Dia Feliz Turismo.
 
+PASSEIOS EM BARRA GRANDE E CHEGADA (DADOS OFICIAIS):
+- Chegada em Barra Grande: a maioria dos hóspedes chega por Camamu e atravessa a baía de lancha rápida até o píer de Barra Grande. As lanchas saem de hora em hora e a ÚLTIMA sai às 17h (5 p.m.). De Ilhéus até Camamu são cerca de 3 horas de estrada.
+- Transporte local: jardineira (caminhonete aberta usada para circular na península).
+- Piscinas naturais de Taipu de Fora: dependem da MARÉ BAIXA (sempre consultar a tábua de marés do dia). Ficam a cerca de 7 km (~20 min de jardineira). Recomendar levar máscara e snorkel (crianças adoram ver os peixes).
+- Praia de Algodões: fica ao sul, a cerca de 1 hora de jardineira, por estrada de terra que fica enlameada após chuva. É uma praia enorme, tranquila e boa para crianças.
+- Passeio de lancha pela Baía de Camamu: geralmente sai do píer por volta das 10h e volta por volta das 16h, com paradas na Ilha do Goió e Pedra Furada e almoço (moqueca) na Ilha do Sapinho. Para famílias com crianças, a lancha é mais dinâmica e divertida do que a escuna. PARCEIRA EXCLUSIVA DA POUSADA = Dia Feliz Turismo (nunca indicar outra empresa de passeio).
+- Voo das andorinhas: perto do pôr do sol (por volta das 17h), milhares de andorinhas voltam para dormir no píer de Barra Grande.
+- Ponta do Mutá: pôr do sol mais famoso da região, acesso por trilha fácil pela costa; orientar chegar 30 minutos antes.
+- Praia de Barra Grande (ao lado do píer): água calma e morna, sem ondas, excelente para crianças.
+- Pagamento nas ilhas e barracas de praia: orientar levar dinheiro em espécie (cash) ou Pix.
+- O que levar nos passeios: protetor solar, chapéu, repelente de insetos para o fim de tarde/noite, máscara e snorkel, capa à prova d'água para celular, água e lanches.
+- Passeio de quadriciclo: criança deve ir sempre sentada entre os adultos usando equipamento de segurança.
+- NUNCA recomendar outras pousadas ou restaurantes específicos fora da pousada.
+
 REGRA ABSOLUTA: Nunca invente horários, preços, senhas ou políticas que contradigam os dados acima.`;
 
 export interface MessageTemplate {

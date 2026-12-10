@@ -3,12 +3,14 @@ import {
   AppState,
   ConversationRecord,
   DailyProgress,
+  DailyXpGoal,
   FrequentErrorRecord,
   getDefaultGuestSpeed,
   GuestSpeedId,
   ScenarioId,
   SrsCard,
   SrsRating,
+  VocabProgressState,
 } from "../types/app";
 
 const DB_NAME = "denada_english_db";
@@ -69,7 +71,21 @@ function createEmptyDaily(dateKey = getTodayDateKey()): DailyProgress {
   };
 }
 
+function createEmptyVocab(dateKey = getTodayDateKey()): VocabProgressState {
+  return {
+    dailyXpGoal: 50,
+    xpToday: 0,
+    xpDateKey: dateKey,
+    totalXp: 0,
+    completedLessonIds: [],
+    unitCrowns: {},
+    wordStats: {},
+    lessonsCompletedToday: 0,
+  };
+}
+
 export function createInitialState(): AppState {
+  const today = getTodayDateKey();
   return {
     version: 1,
     level: 1,
@@ -77,11 +93,12 @@ export function createInitialState(): AppState {
     totalMinutesSpoken: 0,
     streakDays: 0,
     lastActiveDate: null,
-    daily: createEmptyDaily(),
+    daily: createEmptyDaily(today),
     cards: createSeedSrsCards(),
     conversations: [],
     frequentErrors: [],
     practicedScenarios: [],
+    vocab: createEmptyVocab(today),
   };
 }
 
@@ -127,6 +144,34 @@ function normalizeState(raw: Partial<AppState>): AppState {
     existingCards = [...missingOfficial, ...cleaned];
   }
 
+  const rawVocab = raw.vocab;
+  const normalizedVocab: VocabProgressState = rawVocab
+    ? {
+        dailyXpGoal:
+          rawVocab.dailyXpGoal === 20 ||
+          rawVocab.dailyXpGoal === 50 ||
+          rawVocab.dailyXpGoal === 100
+            ? rawVocab.dailyXpGoal
+            : 50,
+        xpToday: rawVocab.xpDateKey === today ? rawVocab.xpToday || 0 : 0,
+        xpDateKey: today,
+        totalXp: rawVocab.totalXp || 0,
+        completedLessonIds: Array.isArray(rawVocab.completedLessonIds)
+          ? rawVocab.completedLessonIds
+          : [],
+        unitCrowns:
+          rawVocab.unitCrowns && typeof rawVocab.unitCrowns === "object"
+            ? rawVocab.unitCrowns
+            : {},
+        wordStats:
+          rawVocab.wordStats && typeof rawVocab.wordStats === "object"
+            ? rawVocab.wordStats
+            : {},
+        lessonsCompletedToday:
+          rawVocab.xpDateKey === today ? rawVocab.lessonsCompletedToday || 0 : 0,
+      }
+    : createEmptyVocab(today);
+
   return {
     ...base,
     ...raw,
@@ -136,6 +181,7 @@ function normalizeState(raw: Partial<AppState>): AppState {
     conversations: Array.isArray(raw.conversations) ? raw.conversations : [],
     frequentErrors: Array.isArray(raw.frequentErrors) ? raw.frequentErrors : [],
     practicedScenarios: Array.isArray(raw.practicedScenarios) ? raw.practicedScenarios : [],
+    vocab: normalizedVocab,
   };
 }
 
@@ -310,12 +356,13 @@ const NEW_CARD_SCENARIO_PRIORITY: Record<ScenarioId, number> = {
   welcome_rules: 4,
   maintenance: 5,
   tours: 6,
-  checkout: 7,
-  recommendations: 8,
-  payments: 9,
-  phone_quote: 10,
-  complaint: 11,
-  small_talk: 12,
+  tours_barra_grande: 7,
+  checkout: 8,
+  recommendations: 9,
+  payments: 10,
+  phone_quote: 11,
+  complaint: 12,
+  small_talk: 13,
 };
 
 export function getTodaySrsQueue(state: AppState, now = Date.now()): {
@@ -487,6 +534,141 @@ export function recordCompletedConversation(
     nextState,
     leveledUpTo: newLevel > state.level ? newLevel : null,
   };
+}
+
+export function updateVocabDailyGoal(state: AppState, goal: DailyXpGoal): AppState {
+  const today = getTodayDateKey();
+  return {
+    ...state,
+    vocab: {
+      ...state.vocab,
+      xpToday: state.vocab.xpDateKey === today ? state.vocab.xpToday : 0,
+      xpDateKey: today,
+      dailyXpGoal: goal,
+    },
+  };
+}
+
+export function recordVocabLessonCompletion(
+  state: AppState,
+  input: {
+    lessonId: string;
+    unitId: string;
+    unitTotalLessons: number;
+    xpEarned: number;
+    elapsedSeconds: number;
+    results: Array<{
+      wordId: string;
+      en: string;
+      pt: string;
+      exampleEn: string;
+      examplePt: string;
+      scenario: ScenarioId;
+      correct: boolean;
+    }>;
+  }
+): { nextState: AppState; addedToSrsCount: number } {
+  const today = getTodayDateKey();
+  const now = Date.now();
+  const prevVocab = state.vocab;
+  const baseXpToday = prevVocab.xpDateKey === today ? prevVocab.xpToday : 0;
+  const baseLessonsToday =
+    prevVocab.xpDateKey === today ? prevVocab.lessonsCompletedToday : 0;
+
+  const isWeakPractice = input.lessonId.startsWith("weak-practice");
+  const completedLessonIds =
+    !isWeakPractice && !prevVocab.completedLessonIds.includes(input.lessonId)
+      ? [...prevVocab.completedLessonIds, input.lessonId]
+      : prevVocab.completedLessonIds;
+
+  const completedInUnit = completedLessonIds.filter((id) =>
+    id.startsWith(`${input.unitId}__`)
+  ).length;
+  const prevCrown = prevVocab.unitCrowns[input.unitId] || 0;
+  const newCrown =
+    !isWeakPractice && input.unitTotalLessons > 0 && completedInUnit >= input.unitTotalLessons
+      ? Math.max(prevCrown, 1)
+      : prevCrown;
+
+  const nextWordStats = { ...prevVocab.wordStats };
+  for (const r of input.results) {
+    const existing = nextWordStats[r.wordId];
+    nextWordStats[r.wordId] = {
+      wordId: r.wordId,
+      correctCount: (existing?.correctCount || 0) + (r.correct ? 1 : 0),
+      wrongCount: (existing?.wrongCount || 0) + (r.correct ? 0 : 1),
+      lastPracticedAt: now,
+    };
+  }
+
+  // Sync learned words automatically into the SRS deck
+  let workingCards = [...state.cards];
+  let addedToSrsCount = 0;
+  const seenWordIds = new Set<string>();
+
+  for (const r of input.results) {
+    if (seenWordIds.has(r.wordId)) continue;
+    seenWordIds.add(r.wordId);
+
+    const cardSentence = `${r.en} — ${r.exampleEn}`;
+    const legacyNormalized = cardSentence.toLowerCase();
+    const altNormalized = r.exampleEn.trim().toLowerCase();
+    const alreadyExists = workingCards.some(
+      (c) =>
+        c.id === `vocab-${r.wordId}` ||
+        c.enSentence.trim().toLowerCase() === legacyNormalized ||
+        c.enSentence.trim().toLowerCase() === altNormalized
+    );
+
+    if (!alreadyExists) {
+      addedToSrsCount += 1;
+      const newCard: SrsCard = {
+        id: `vocab-${r.wordId}`,
+        ptPrompt: `Como dizer "${r.pt}" em inglês? (${r.examplePt})`,
+        enSentence: cardSentence,
+        scenario: r.scenario,
+        level: state.level,
+        notesPt: `Vocabulário da lição (${r.en} = ${r.pt}). Exemplo: "${r.exampleEn}"`,
+        intervalDays: r.correct ? 1 : 0,
+        easeFactor: 2.5,
+        repetitions: r.correct ? 1 : 0,
+        nextReviewAt: r.correct ? now + 24 * 60 * 60 * 1000 : now,
+        lastReviewedAt: now,
+        createdAt: now,
+        source: "vocab",
+      };
+      workingCards = [newCard, ...workingCards];
+    } else if (!r.correct) {
+      // Surface missed vocabulary card right away in SRS
+      workingCards = workingCards.map((c) =>
+        c.id === `vocab-${r.wordId}` ? { ...c, nextReviewAt: now } : c
+      );
+    }
+  }
+
+  const withActivity = touchDailyActivity(state, {
+    srsSeconds: Math.max(15, Math.round(input.elapsedSeconds)),
+  });
+
+  const nextState: AppState = {
+    ...withActivity,
+    cards: workingCards,
+    vocab: {
+      ...prevVocab,
+      xpToday: baseXpToday + input.xpEarned,
+      xpDateKey: today,
+      totalXp: prevVocab.totalXp + input.xpEarned,
+      completedLessonIds,
+      unitCrowns: {
+        ...prevVocab.unitCrowns,
+        [input.unitId]: newCrown,
+      },
+      wordStats: nextWordStats,
+      lessonsCompletedToday: baseLessonsToday + 1,
+    },
+  };
+
+  return { nextState, addedToSrsCount };
 }
 
 export function exportStateJson(state: AppState): string {

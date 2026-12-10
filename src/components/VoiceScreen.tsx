@@ -223,6 +223,10 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
         return "maintenance";
       case "boat_tour":
         return "tours";
+      case "family_kids":
+      case "pre_arrival":
+      case "natural_pools_tide":
+        return "tours_barra_grande";
       case "checkout_eve":
         return "checkout";
       default:
