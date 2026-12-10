@@ -51,6 +51,8 @@ import { VoiceOrb, VoiceOrbMode } from "./VoiceOrb";
 
 interface VoiceScreenProps {
   state: AppState;
+  initialScenario?: VoiceScenarioId | null;
+  onClearInitialScenario?: () => void;
   onSaveToSrs: (item: {
     ptPrompt: string;
     enSentence: string;
@@ -142,11 +144,15 @@ function buildMidCallSpeedContext(speed: GuestSpeedId): string {
 
 export const VoiceScreen: React.FC<VoiceScreenProps> = ({
   state,
+  initialScenario,
+  onClearInitialScenario,
   onSaveToSrs,
   onCompleteConversation,
 }) => {
   const [stage, setStage] = useState<CallStage>("setup");
-  const [scenario, setScenario] = useState<VoiceScenarioId>("first_night");
+  const [scenario, setScenario] = useState<VoiceScenarioId>(
+    initialScenario || "first_night"
+  );
   const [accent, setAccent] = useState<AccentId>("american");
   const [personality, setPersonality] = useState<PersonalityId>("polite");
   const [guestSpeed, setGuestSpeed] = useState<GuestSpeedId>(() =>
@@ -233,6 +239,13 @@ export const VoiceScreen: React.FC<VoiceScreenProps> = ({
         return id;
     }
   };
+
+  useEffect(() => {
+    if (initialScenario && stage === "setup") {
+      setScenario(initialScenario);
+      onClearInitialScenario?.();
+    }
+  }, [initialScenario, stage, onClearInitialScenario]);
 
   useEffect(() => {
     transcriptRef.current = transcript;

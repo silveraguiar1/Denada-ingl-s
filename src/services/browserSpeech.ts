@@ -160,12 +160,45 @@ export function normalizeEnglishAnswer(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/['’]/g, "'")
+    .replace(/\bcan't\b/g, "cannot")
+    .replace(/\bwon't\b/g, "will not")
+    .replace(/\bdon't\b/g, "do not")
+    .replace(/\bdoesn't\b/g, "does not")
+    .replace(/\bdidn't\b/g, "did not")
+    .replace(/\bisn't\b/g, "is not")
+    .replace(/\baren't\b/g, "are not")
+    .replace(/\bi'm\b/g, "i am")
+    .replace(/\bi'll\b/g, "i will")
+    .replace(/\byou're\b/g, "you are")
+    .replace(/\byou'll\b/g, "you will")
+    .replace(/\bit's\b/g, "it is")
+    .replace(/\bthere's\b/g, "there is")
+    .replace(/\bthat's\b/g, "that is")
+    .replace(/\bwe're\b/g, "we are")
+    .replace(/\bwe'll\b/g, "we will")
+    .replace(/\bthey're\b/g, "they are")
+    .replace(/\bp\.?m\.?\b/g, "pm")
+    .replace(/\ba\.?m\.?\b/g, "am")
+    .replace(/\b(\d+):00\b/g, "$1")
+    .replace(/\b8\b/g, "eight")
+    .replace(/\b10\b/g, "ten")
+    .replace(/\b12\b/g, "twelve")
+    .replace(/\b4\b/g, "four")
+    .replace(/\b5\b/g, "five")
+    .replace(/\b9\b/g, "nine")
+    .replace(/\b20\b/g, "twenty")
+    .replace(/\b30\b/g, "thirty")
+    .replace(/\br\$\s*/g, "")
     .replace(/[^a-z0-9'\s-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-export function isMatchingSpokenOrTyped(userInput: string, target: string): boolean {
+export function isMatchingSpokenOrTyped(
+  userInput: string,
+  target: string,
+  tolerantSpeech = false
+): boolean {
   const normUser = normalizeEnglishAnswer(userInput);
   const normTarget = normalizeEnglishAnswer(target);
   if (!normUser || !normTarget) return false;
@@ -175,23 +208,32 @@ export function isMatchingSpokenOrTyped(userInput: string, target: string): bool
   if (normTarget.startsWith("to ") && normUser === normTarget.slice(3)) {
     return true;
   }
-  // Accept minor punctuation/hyphens collapsed (e.g. "check in" vs "check-in")
   const flatUser = normUser.replace(/-/g, " ").replace(/\s+/g, " ").trim();
   const flatTarget = normTarget.replace(/-/g, " ").replace(/\s+/g, " ").trim();
   if (flatUser === flatTarget) return true;
   if (flatTarget.startsWith("to ") && flatUser === flatTarget.slice(3)) return true;
 
-  // For full spoken sentences, accept >= 75% word overlap
   const targetWords = flatTarget.split(" ").filter(Boolean);
+  const userWords = flatUser.split(" ").filter(Boolean);
+  const userSet = new Set(userWords);
+
   if (targetWords.length >= 3) {
-    const userWords = new Set(flatUser.split(" ").filter(Boolean));
-    const matches = targetWords.filter((w) => userWords.has(w)).length;
-    if (matches / targetWords.length >= 0.75) return true;
+    const matches = targetWords.filter((w) => userSet.has(w)).length;
+    const threshold = tolerantSpeech ? 0.6 : 0.75;
+    if (matches / targetWords.length >= threshold) return true;
   }
 
-  // Or if target word appears inside short spoken phrase
   if (targetWords.length <= 2 && flatUser.includes(flatTarget)) {
     return true;
+  }
+
+  // Tolerate minor speech recognition phonetic closeness on single/short words
+  if (tolerantSpeech && targetWords.length <= 2 && userWords.length > 0) {
+    for (const tw of targetWords) {
+      if (tw.length >= 4 && userWords.some((uw) => uw.startsWith(tw.slice(0, 3)))) {
+        return true;
+      }
+    }
   }
 
   return false;

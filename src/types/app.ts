@@ -1,10 +1,8 @@
 export type TabId =
-  | "today"
+  | "trail"
   | "voice"
-  | "shadowing"
   | "srs"
   | "phrases"
-  | "words"
   | "tour"
   | "progress";
 
@@ -368,6 +366,7 @@ export interface VocabProgressState {
   completedLessonIds: string[];
   unitCrowns: Record<string, number>;
   wordStats: Record<string, VocabWordStat>;
+  wrongItemIds: string[];
   lessonsCompletedToday: number;
 }
 

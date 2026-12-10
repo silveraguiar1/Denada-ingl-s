@@ -80,6 +80,7 @@ function createEmptyVocab(dateKey = getTodayDateKey()): VocabProgressState {
     completedLessonIds: [],
     unitCrowns: {},
     wordStats: {},
+    wrongItemIds: [],
     lessonsCompletedToday: 0,
   };
 }
@@ -145,6 +146,47 @@ function normalizeState(raw: Partial<AppState>): AppState {
   }
 
   const rawVocab = raw.vocab;
+  const legacyCompleted = Array.isArray(rawVocab?.completedLessonIds)
+    ? [...rawVocab.completedLessonIds]
+    : [];
+
+  // Preserve & migrate previously completed word lessons into the new 7-unit Trail structure
+  const legacyToTrailWordMap: Array<[string, string]> = [
+    ["u1_reception__", "trail-u1-words"],
+    ["u2_room__", "trail-u2-words"],
+    ["u3_food__", "trail-u3-words"],
+    ["u4_pool_beach__", "trail-u4-words"],
+    ["u5_tours_bg__", "trail-u6-words"],
+    ["u6_verbs__l1", "trail-u5-words"],
+    ["u6_verbs__l2", "trail-u7-words"],
+  ];
+  for (const [legacyPrefix, trailNodeId] of legacyToTrailWordMap) {
+    if (
+      legacyCompleted.some((id) => id.startsWith(legacyPrefix)) &&
+      !legacyCompleted.includes(trailNodeId)
+    ) {
+      legacyCompleted.push(trailNodeId);
+    }
+  }
+
+  const rawCrowns =
+    rawVocab?.unitCrowns && typeof rawVocab.unitCrowns === "object"
+      ? { ...rawVocab.unitCrowns }
+      : {};
+  const legacyCrownMap: Array<[string, string]> = [
+    ["u1_reception", "trail_u1"],
+    ["u2_room", "trail_u2"],
+    ["u3_food", "trail_u3"],
+    ["u4_pool_beach", "trail_u4"],
+    ["u5_tours_bg", "trail_u6"],
+    ["u6_verbs", "trail_u7"],
+  ];
+  for (const [oldUnit, newUnit] of legacyCrownMap) {
+    if ((rawCrowns[oldUnit] || 0) > (rawCrowns[newUnit] || 0)) {
+      rawCrowns[newUnit] = rawCrowns[oldUnit];
+    }
+  }
+
   const normalizedVocab: VocabProgressState = rawVocab
     ? {
         dailyXpGoal:
@@ -156,17 +198,13 @@ function normalizeState(raw: Partial<AppState>): AppState {
         xpToday: rawVocab.xpDateKey === today ? rawVocab.xpToday || 0 : 0,
         xpDateKey: today,
         totalXp: rawVocab.totalXp || 0,
-        completedLessonIds: Array.isArray(rawVocab.completedLessonIds)
-          ? rawVocab.completedLessonIds
-          : [],
-        unitCrowns:
-          rawVocab.unitCrowns && typeof rawVocab.unitCrowns === "object"
-            ? rawVocab.unitCrowns
-            : {},
+        completedLessonIds: legacyCompleted,
+        unitCrowns: rawCrowns,
         wordStats:
           rawVocab.wordStats && typeof rawVocab.wordStats === "object"
             ? rawVocab.wordStats
             : {},
+        wrongItemIds: Array.isArray(rawVocab.wrongItemIds) ? rawVocab.wrongItemIds : [],
         lessonsCompletedToday:
           rawVocab.xpDateKey === today ? rawVocab.lessonsCompletedToday || 0 : 0,
       }
@@ -557,6 +595,7 @@ export function recordVocabLessonCompletion(
     unitTotalLessons: number;
     xpEarned: number;
     elapsedSeconds: number;
+    awardCrown?: boolean;
     results: Array<{
       wordId: string;
       en: string;
@@ -581,16 +620,20 @@ export function recordVocabLessonCompletion(
       ? [...prevVocab.completedLessonIds, input.lessonId]
       : prevVocab.completedLessonIds;
 
-  const completedInUnit = completedLessonIds.filter((id) =>
-    id.startsWith(`${input.unitId}__`)
+  const completedInUnit = completedLessonIds.filter(
+    (id) => id.startsWith(`${input.unitId}__`) || id.startsWith(`${input.unitId}-`)
   ).length;
   const prevCrown = prevVocab.unitCrowns[input.unitId] || 0;
-  const newCrown =
-    !isWeakPractice && input.unitTotalLessons > 0 && completedInUnit >= input.unitTotalLessons
-      ? Math.max(prevCrown, 1)
-      : prevCrown;
+  const earnedByCompletion =
+    input.awardCrown === true ||
+    (!isWeakPractice &&
+      input.unitTotalLessons > 0 &&
+      completedInUnit >= input.unitTotalLessons);
+  const newCrown = earnedByCompletion ? Math.max(prevCrown, 1) : prevCrown;
 
   const nextWordStats = { ...prevVocab.wordStats };
+  const wrongSet = new Set(prevVocab.wrongItemIds || []);
+
   for (const r of input.results) {
     const existing = nextWordStats[r.wordId];
     nextWordStats[r.wordId] = {
@@ -599,9 +642,14 @@ export function recordVocabLessonCompletion(
       wrongCount: (existing?.wrongCount || 0) + (r.correct ? 0 : 1),
       lastPracticedAt: now,
     };
+    if (!r.correct) {
+      wrongSet.add(r.wordId);
+    } else {
+      wrongSet.delete(r.wordId);
+    }
   }
 
-  // Sync learned words automatically into the SRS deck
+  // Sync learned words/phrases automatically into the SRS deck
   let workingCards = [...state.cards];
   let addedToSrsCount = 0;
   const seenWordIds = new Set<string>();
@@ -610,8 +658,9 @@ export function recordVocabLessonCompletion(
     if (seenWordIds.has(r.wordId)) continue;
     seenWordIds.add(r.wordId);
 
-    const cardSentence = `${r.en} — ${r.exampleEn}`;
-    const legacyNormalized = cardSentence.toLowerCase();
+    const isVocabWord = !r.wordId.startsWith("phrase-") && !r.wordId.startsWith("guest-");
+    const cardSentence = isVocabWord ? `${r.en} — ${r.exampleEn}` : r.exampleEn;
+    const legacyNormalized = cardSentence.trim().toLowerCase();
     const altNormalized = r.exampleEn.trim().toLowerCase();
     const alreadyExists = workingCards.some(
       (c) =>
@@ -624,11 +673,15 @@ export function recordVocabLessonCompletion(
       addedToSrsCount += 1;
       const newCard: SrsCard = {
         id: `vocab-${r.wordId}`,
-        ptPrompt: `Como dizer "${r.pt}" em inglês? (${r.examplePt})`,
+        ptPrompt: isVocabWord
+          ? `Como dizer "${r.pt}" em inglês? (${r.examplePt})`
+          : r.pt,
         enSentence: cardSentence,
         scenario: r.scenario,
         level: state.level,
-        notesPt: `Vocabulário da lição (${r.en} = ${r.pt}). Exemplo: "${r.exampleEn}"`,
+        notesPt: isVocabWord
+          ? `Vocabulário (${r.en} = ${r.pt}). Exemplo: "${r.exampleEn}"`
+          : `Frase da Trilha (${r.examplePt})`,
         intervalDays: r.correct ? 1 : 0,
         easeFactor: 2.5,
         repetitions: r.correct ? 1 : 0,
@@ -639,9 +692,11 @@ export function recordVocabLessonCompletion(
       };
       workingCards = [newCard, ...workingCards];
     } else if (!r.correct) {
-      // Surface missed vocabulary card right away in SRS
       workingCards = workingCards.map((c) =>
-        c.id === `vocab-${r.wordId}` ? { ...c, nextReviewAt: now } : c
+        c.id === `vocab-${r.wordId}` ||
+        c.enSentence.trim().toLowerCase() === altNormalized
+          ? { ...c, nextReviewAt: now }
+          : c
       );
     }
   }
@@ -664,6 +719,7 @@ export function recordVocabLessonCompletion(
         [input.unitId]: newCrown,
       },
       wordStats: nextWordStats,
+      wrongItemIds: Array.from(wrongSet),
       lessonsCompletedToday: baseLessonsToday + 1,
     },
   };
